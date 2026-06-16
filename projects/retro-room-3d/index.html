@@ -1,0 +1,1645 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>retro-room-3d | Developer Open Room</title>
+    <style>
+        :root {
+            --bg: #0c1017;
+            --cyan: #06b6d4;
+            --pink: #d946ef;
+            --green: #22c55e;
+            --yellow: #facc15;
+            --text: #d8f8ff;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        html,
+        body {
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            background: var(--bg);
+            color: var(--text);
+            font-family: "Courier New", monospace;
+        }
+
+        #webgl {
+            position: fixed;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            display: block;
+            outline: none;
+        }
+
+        .noise {
+            position: fixed;
+            inset: 0;
+            z-index: 5;
+            pointer-events: none;
+            opacity: 0.055;
+            background-image:
+                linear-gradient(rgba(255,255,255,0.12) 1px, transparent 1px),
+                linear-gradient(90deg, rgba(255,255,255,0.08) 1px, transparent 1px);
+            background-size: 4px 4px;
+            mix-blend-mode: screen;
+        }
+
+        .vignette {
+            position: fixed;
+            inset: 0;
+            z-index: 6;
+            pointer-events: none;
+            background:
+                radial-gradient(circle at center, transparent 0%, rgba(0,0,0,0.12) 42%, rgba(0,0,0,0.72) 100%);
+        }
+
+        .hud {
+            position: fixed;
+            left: 24px;
+            top: 24px;
+            z-index: 20;
+            width: min(470px, calc(100vw - 48px));
+            padding: 18px;
+            border: 1px solid rgba(6, 182, 212, 0.38);
+            background: linear-gradient(135deg, rgba(12,16,23,0.84), rgba(30,27,75,0.44));
+            box-shadow:
+                0 0 30px rgba(6, 182, 212, 0.15),
+                inset 0 0 22px rgba(217, 70, 239, 0.08);
+            backdrop-filter: blur(12px);
+            transition: opacity 0.35s ease, transform 0.35s ease;
+        }
+
+        .hud.is-hidden {
+            opacity: 0;
+            transform: translateY(-12px);
+            pointer-events: none;
+        }
+
+        .hud-kicker {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            margin-bottom: 10px;
+            font-size: 12px;
+            letter-spacing: 0.18em;
+            color: var(--cyan);
+            text-transform: uppercase;
+        }
+
+        .hud-kicker::before {
+            content: "";
+            width: 8px;
+            height: 8px;
+            border-radius: 999px;
+            background: var(--green);
+            box-shadow: 0 0 14px var(--green);
+        }
+
+        .hud h1 {
+            font-size: clamp(28px, 4vw, 54px);
+            line-height: 0.95;
+            letter-spacing: -0.08em;
+            color: #f8fdff;
+            text-transform: uppercase;
+        }
+
+        .hud p {
+            margin-top: 12px;
+            font-size: 13px;
+            line-height: 1.65;
+            color: #b6eaff;
+        }
+
+        .hud strong {
+            color: #ffffff;
+        }
+
+        .controls-panel {
+            position: fixed;
+            right: 24px;
+            bottom: 24px;
+            z-index: 20;
+            width: min(390px, calc(100vw - 48px));
+            padding: 14px;
+            border: 1px solid rgba(217, 70, 239, 0.38);
+            background: rgba(12, 16, 23, 0.68);
+            backdrop-filter: blur(12px);
+            box-shadow: 0 0 28px rgba(217, 70, 239, 0.13);
+            color: #f5d0fe;
+            transition: opacity 0.35s ease, transform 0.35s ease;
+        }
+
+        .controls-panel.is-hidden {
+            opacity: 0;
+            transform: translateY(12px);
+            pointer-events: none;
+        }
+
+        .controls-title {
+            color: #ffffff;
+            font-size: 12px;
+            letter-spacing: 0.16em;
+            margin-bottom: 8px;
+            text-transform: uppercase;
+        }
+
+        .controls-grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 8px;
+            font-size: 11px;
+            line-height: 1.4;
+        }
+
+        .key {
+            color: var(--cyan);
+        }
+
+        .back-link {
+            position: fixed;
+            left: 24px;
+            bottom: 24px;
+            z-index: 20;
+            color: #b6eaff;
+            text-decoration: none;
+            font-size: 12px;
+            letter-spacing: 0.14em;
+            text-transform: uppercase;
+            padding: 12px 14px;
+            border: 1px solid rgba(6, 182, 212, 0.28);
+            background: rgba(12, 16, 23, 0.56);
+            backdrop-filter: blur(10px);
+            transition: opacity 0.25s ease, transform 0.25s ease, border-color 0.25s ease;
+        }
+
+        .back-link:hover {
+            transform: translateY(-2px);
+            border-color: rgba(6, 182, 212, 0.75);
+        }
+
+        .zone-banner {
+            position: fixed;
+            left: 50%;
+            top: 24px;
+            z-index: 25;
+            transform: translateX(-50%) translateY(-12px);
+            min-width: 310px;
+            max-width: calc(100vw - 48px);
+            padding: 13px 18px;
+            border: 1px solid rgba(34, 197, 94, 0.45);
+            background: rgba(2, 6, 23, 0.78);
+            color: #bbf7d0;
+            text-align: center;
+            font-size: 12px;
+            letter-spacing: 0.14em;
+            text-transform: uppercase;
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.25s ease, transform 0.25s ease;
+            box-shadow: 0 0 42px rgba(34, 197, 94, 0.17);
+            backdrop-filter: blur(12px);
+        }
+
+        .zone-banner.active {
+            opacity: 1;
+            transform: translateX(-50%) translateY(0);
+        }
+
+        .dev-status {
+            position: fixed;
+            right: 24px;
+            top: 24px;
+            z-index: 20;
+            padding: 14px 16px;
+            border: 1px solid rgba(6, 182, 212, 0.34);
+            background: rgba(12,16,23,0.62);
+            backdrop-filter: blur(12px);
+            box-shadow: 0 0 32px rgba(6, 182, 212, 0.12);
+            transition: opacity 0.35s ease, transform 0.35s ease;
+        }
+
+        .dev-status.is-hidden {
+            opacity: 0;
+            transform: translateY(-12px);
+            pointer-events: none;
+        }
+
+        .status-title {
+            font-size: 10px;
+            color: var(--cyan);
+            letter-spacing: 0.16em;
+            text-transform: uppercase;
+            margin-bottom: 8px;
+        }
+
+        .status-line {
+            font-size: 12px;
+            color: #ffffff;
+            line-height: 1.7;
+        }
+
+        .status-value {
+            color: var(--green);
+        }
+
+        .game-layer {
+            position: fixed;
+            inset: 0;
+            z-index: 40;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 42px;
+            pointer-events: none;
+            opacity: 0;
+            transform: scale(0.985);
+            transition: opacity 0.55s ease, transform 0.55s ease;
+            background:
+                radial-gradient(circle at center, rgba(6,182,212,0.08), transparent 48%),
+                rgba(2, 6, 23, 0.34);
+            backdrop-filter: blur(2px);
+        }
+
+        .game-layer.active {
+            opacity: 1;
+            transform: scale(1);
+            pointer-events: auto;
+        }
+
+        .game-shell {
+            position: relative;
+            width: min(1120px, 88vw);
+            height: min(720px, 74vh);
+            min-height: 420px;
+            border: 2px solid rgba(34, 197, 94, 0.8);
+            background: #020617;
+            box-shadow:
+                0 0 0 6px rgba(8, 47, 73, 0.5),
+                0 0 36px rgba(34, 197, 94, 0.25),
+                0 0 100px rgba(6, 182, 212, 0.18);
+            overflow: hidden;
+        }
+
+        .game-shell::before {
+            content: "";
+            position: absolute;
+            inset: 0;
+            z-index: 2;
+            pointer-events: none;
+            background: repeating-linear-gradient(
+                to bottom,
+                rgba(255,255,255,0.055) 0px,
+                rgba(255,255,255,0.055) 1px,
+                transparent 2px,
+                transparent 5px
+            );
+            mix-blend-mode: screen;
+            opacity: 0.28;
+        }
+
+        .game-shell::after {
+            content: attr(data-game);
+            position: absolute;
+            left: 14px;
+            top: 12px;
+            z-index: 3;
+            color: rgba(34, 197, 94, 0.78);
+            font-size: 11px;
+            letter-spacing: 0.18em;
+            pointer-events: none;
+            text-shadow: 0 0 12px rgba(34, 197, 94, 0.7);
+        }
+
+        #game-frame {
+            position: absolute;
+            inset: 0;
+            z-index: 1;
+            width: 100%;
+            height: 100%;
+            border: 0;
+            background: #000;
+        }
+
+        .exit-button {
+            position: fixed;
+            right: 24px;
+            top: 24px;
+            z-index: 45;
+            opacity: 0;
+            pointer-events: none;
+            padding: 12px 16px;
+            border: 1px solid rgba(6, 182, 212, 0.55);
+            background: rgba(12, 16, 23, 0.86);
+            color: #d8f8ff;
+            font-family: "Courier New", monospace;
+            font-size: 12px;
+            letter-spacing: 0.14em;
+            cursor: pointer;
+            box-shadow: 0 0 28px rgba(6, 182, 212, 0.18);
+            transition: opacity 0.35s ease, transform 0.25s ease, border-color 0.25s ease;
+        }
+
+        .exit-button.active {
+            opacity: 1;
+            pointer-events: auto;
+        }
+
+        .exit-button:hover {
+            transform: translateY(-2px);
+            border-color: rgba(34, 197, 94, 0.9);
+        }
+
+        .boot-indicator {
+            position: fixed;
+            left: 50%;
+            top: 50%;
+            z-index: 32;
+            transform: translate(-50%, -50%);
+            padding: 14px 18px;
+            border: 1px solid rgba(34, 197, 94, 0.45);
+            background: rgba(2, 6, 23, 0.78);
+            color: #bbf7d0;
+            font-size: 12px;
+            letter-spacing: 0.16em;
+            text-transform: uppercase;
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.25s ease;
+            box-shadow: 0 0 40px rgba(34, 197, 94, 0.16);
+            backdrop-filter: blur(12px);
+        }
+
+        .boot-indicator.active {
+            opacity: 1;
+        }
+
+        @media (max-width: 1100px) {
+            .game-layer {
+                padding: 20px;
+            }
+
+            .game-shell {
+                width: 96vw;
+                height: 76vh;
+                min-height: 390px;
+            }
+        }
+
+        @media (max-width: 760px) {
+            .hud {
+                left: 14px;
+                top: 14px;
+                padding: 14px;
+            }
+
+            .hud p {
+                font-size: 12px;
+            }
+
+            .controls-panel {
+                right: 14px;
+                bottom: 14px;
+                padding: 12px;
+            }
+
+            .controls-grid {
+                grid-template-columns: 1fr;
+            }
+
+            .back-link {
+                left: 14px;
+                bottom: 14px;
+                font-size: 10px;
+            }
+
+            .dev-status {
+                right: 14px;
+                top: 14px;
+                padding: 12px;
+            }
+
+            .game-layer {
+                padding: 16px;
+            }
+
+            .game-shell {
+                width: 94vw;
+                height: 72vh;
+                min-height: 360px;
+            }
+
+            .exit-button {
+                right: 14px;
+                top: 14px;
+                font-size: 10px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <canvas id="webgl"></canvas>
+
+    <div class="noise"></div>
+    <div class="vignette"></div>
+
+    <a href="../../index.html" class="back-link" id="back-link">[ BACK PORTFOLIO ]</a>
+
+    <section class="hud" id="hud">
+        <div class="hud-kicker">Developer Open Room</div>
+        <h1>Retro<br>Dev Lab</h1>
+        <p>
+            <strong>WASD / 방향키</strong>로 개발자 아바타를 움직여 넓어진 작업실을 탐색하세요.
+            서버랙, 코드 보드, 프로젝트 존을 지나 <strong>CRT Terminal Desk</strong>와 <strong>NEON REVENANT Desk</strong>에 접근하면 각 프로젝트를 iframe으로 실행할 수 있습니다.
+        </p>
+    </section>
+
+    <section class="controls-panel" id="controls-panel">
+        <div class="controls-title">Developer Controls</div>
+        <div class="controls-grid">
+            <div><span class="key">W / ↑</span> Move Forward</div>
+            <div><span class="key">S / ↓</span> Move Back</div>
+            <div><span class="key">A / ←</span> Move Left</div>
+            <div><span class="key">D / →</span> Move Right</div>
+            <div><span class="key">Mouse Drag</span> Rotate Camera</div>
+            <div><span class="key">Enter</span> Interact</div>
+        </div>
+    </section>
+
+    <section class="dev-status" id="dev-status">
+        <div class="status-title">Runtime Status</div>
+        <div class="status-line">Mode: <span class="status-value">EXPLORING</span></div>
+        <div class="status-line">Zone: <span class="status-value" id="zone-name">DEV ROOM</span></div>
+    </section>
+
+    <div class="zone-banner" id="zone-banner">
+        CRT Terminal Desk Nearby — Press Enter or Click Screen
+    </div>
+
+    <div class="boot-indicator" id="boot-indicator">
+        Injecting terminal-dungeon...
+    </div>
+
+    <button class="exit-button" id="exit-button">[ EXIT 3D VIEW ]</button>
+
+    <section class="game-layer" id="game-layer" aria-hidden="true">
+        <div class="game-shell" id="game-shell" data-game="PROJECT INJECTED">
+            <iframe
+                id="game-frame"
+                src="about:blank"
+                title="Injected Project"
+                tabindex="0"
+                allow="fullscreen; gamepad; autoplay"
+            ></iframe>
+        </div>
+    </section>
+
+    <script type="importmap">
+        {
+            "imports": {
+                "three": "https://unpkg.com/three@0.166.1/build/three.module.js",
+                "three/addons/": "https://unpkg.com/three@0.166.1/examples/jsm/"
+            }
+        }
+    </script>
+
+    <script type="module">
+        import * as THREE from "three";
+        import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+
+        const canvas = document.getElementById("webgl");
+        const hud = document.getElementById("hud");
+        const controlsPanel = document.getElementById("controls-panel");
+        const devStatus = document.getElementById("dev-status");
+        const zoneName = document.getElementById("zone-name");
+        const zoneBanner = document.getElementById("zone-banner");
+        const backLink = document.getElementById("back-link");
+        const bootIndicator = document.getElementById("boot-indicator");
+        const gameLayer = document.getElementById("game-layer");
+        const gameShell = document.getElementById("game-shell");
+        const gameFrame = document.getElementById("game-frame");
+        const exitButton = document.getElementById("exit-button");
+
+        const scene = new THREE.Scene();
+        scene.background = new THREE.Color(0x0c1017);
+        scene.fog = new THREE.FogExp2(0x0c1017, 0.015);
+
+        const sizes = {
+            width: window.innerWidth,
+            height: window.innerHeight
+        };
+
+        const camera = new THREE.PerspectiveCamera(46, sizes.width / sizes.height, 0.05, 180);
+        camera.position.set(0, 5.6, 9.2);
+        scene.add(camera);
+
+        const renderer = new THREE.WebGLRenderer({
+            canvas,
+            antialias: true,
+            alpha: false,
+            powerPreference: "high-performance"
+        });
+
+        renderer.setSize(sizes.width, sizes.height);
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+        renderer.shadowMap.enabled = true;
+        renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+        renderer.outputColorSpace = THREE.SRGBColorSpace;
+        renderer.toneMapping = THREE.ACESFilmicToneMapping;
+        renderer.toneMappingExposure = 1.14;
+
+        const ambientLight = new THREE.AmbientLight(0x1e1b4b, 1.2);
+        scene.add(ambientLight);
+
+        const directionalLight = new THREE.DirectionalLight(0xffffff, 2.0);
+        directionalLight.position.set(8, 13, 7);
+        directionalLight.castShadow = true;
+        directionalLight.shadow.mapSize.set(2048, 2048);
+        directionalLight.shadow.camera.near = 0.5;
+        directionalLight.shadow.camera.far = 70;
+        directionalLight.shadow.camera.left = -32;
+        directionalLight.shadow.camera.right = 32;
+        directionalLight.shadow.camera.top = 32;
+        directionalLight.shadow.camera.bottom = -32;
+        directionalLight.shadow.bias = -0.00012;
+        directionalLight.shadow.normalBias = 0.03;
+        scene.add(directionalLight);
+
+        const cyanLight = new THREE.PointLight(0x06b6d4, 3.0, 24);
+        cyanLight.position.set(8, 4, -7);
+        scene.add(cyanLight);
+
+        const pinkLight = new THREE.PointLight(0xd946ef, 2.5, 24);
+        pinkLight.position.set(-8, 3, 7);
+        scene.add(pinkLight);
+
+        const terminalLight = new THREE.PointLight(0x22c55e, 3.2, 18);
+        terminalLight.position.set(0, 3.2, -13.7);
+        scene.add(terminalLight);
+
+        const gltfLoader = new GLTFLoader();
+
+        /*
+            [외부 GLTF 에셋 로더 파트]
+
+            나중에 실제 개발자 캐릭터, 서버룸, 책상 모델이 생기면 아래처럼 연결하면 됩니다.
+            현재는 외부 에셋 없이 완전히 동작하도록 모든 오브젝트를 Three.js 기본 Mesh로 구성했습니다.
+
+            gltfLoader.load(
+                "./assets/developer-open-room.glb",
+                (gltf) => {
+                    const model = gltf.scene;
+
+                    model.traverse((child) => {
+                        if (child.isMesh) {
+                            child.castShadow = true;
+                            child.receiveShadow = true;
+                        }
+                    });
+
+                    scene.add(model);
+                },
+                (progress) => {
+                    console.log("Loading:", progress.loaded / progress.total * 100);
+                },
+                (error) => {
+                    console.error("GLTF loading failed:", error);
+                }
+            );
+        */
+
+        function mat(color, options = {}) {
+            return new THREE.MeshStandardMaterial({
+                color,
+                roughness: options.roughness ?? 0.32,
+                metalness: options.metalness ?? 0.28,
+                emissive: options.emissive ?? 0x000000,
+                emissiveIntensity: options.emissiveIntensity ?? 0,
+                transparent: options.transparent ?? false,
+                opacity: options.opacity ?? 1
+            });
+        }
+
+        const materials = {
+            floor: mat(0x202938, { roughness: 0.82, metalness: 0.18 }),
+            floorDark: mat(0x111827, { roughness: 0.86, metalness: 0.16 }),
+            gridLine: mat(0x06b6d4, { roughness: 0.32, metalness: 0.2, emissive: 0x06b6d4, emissiveIntensity: 0.18 }),
+            wall: mat(0x111827, { roughness: 0.64, metalness: 0.16 }),
+            wallDark: mat(0x0f172a, { roughness: 0.74, metalness: 0.2 }),
+            wood: mat(0x8b5a2b, { roughness: 0.42, metalness: 0.12 }),
+            woodDark: mat(0x5b3718, { roughness: 0.46, metalness: 0.12 }),
+            metal: mat(0x64748b, { roughness: 0.26, metalness: 0.72 }),
+            blackMetal: mat(0x020617, { roughness: 0.24, metalness: 0.65 }),
+            hoodie: mat(0x1d4ed8, { roughness: 0.42, metalness: 0.08 }),
+            pants: mat(0x111827, { roughness: 0.48, metalness: 0.14 }),
+            skin: mat(0xf4c7a1, { roughness: 0.56, metalness: 0.02 }),
+            hair: mat(0x111111, { roughness: 0.45, metalness: 0.05 }),
+            laptop: mat(0x94a3b8, { roughness: 0.25, metalness: 0.65 }),
+            monitorBody: mat(0x334155, { roughness: 0.26, metalness: 0.52 }),
+            monitorDark: mat(0x020617, { roughness: 0.2, metalness: 0.58 }),
+            cyanGlow: mat(0x06b6d4, { roughness: 0.18, metalness: 0.35, emissive: 0x06b6d4, emissiveIntensity: 2.2 }),
+            pinkGlow: mat(0xd946ef, { roughness: 0.18, metalness: 0.35, emissive: 0xd946ef, emissiveIntensity: 1.8 }),
+            greenGlow: mat(0x22c55e, { roughness: 0.1, metalness: 0.05, emissive: 0x22c55e, emissiveIntensity: 1.5 }),
+            yellowGlow: mat(0xfacc15, { roughness: 0.2, metalness: 0.16, emissive: 0xfacc15, emissiveIntensity: 0.9 }),
+            glass: mat(0x67e8f9, { roughness: 0.08, metalness: 0.2, emissive: 0x06b6d4, emissiveIntensity: 0.35, transparent: true, opacity: 0.45 }),
+            white: mat(0xf8fafc, { roughness: 0.7, metalness: 0.02 }),
+            purple: mat(0x6d28d9, { roughness: 0.34, metalness: 0.22 }),
+            red: mat(0xbe123c, { roughness: 0.36, metalness: 0.18 }),
+            green: mat(0x166534, { roughness: 0.55, metalness: 0.08 })
+        };
+
+        function addBox(parent, name, size, position, material, options = {}) {
+            const geometry = new THREE.BoxGeometry(size.x, size.y, size.z);
+            const mesh = new THREE.Mesh(geometry, material);
+            mesh.name = name;
+            mesh.position.copy(position);
+            mesh.rotation.set(
+                options.rotation?.x ?? 0,
+                options.rotation?.y ?? 0,
+                options.rotation?.z ?? 0
+            );
+            mesh.castShadow = options.castShadow ?? true;
+            mesh.receiveShadow = options.receiveShadow ?? true;
+            parent.add(mesh);
+            return mesh;
+        }
+
+        function addCylinder(parent, name, radiusTop, radiusBottom, height, segments, position, material, options = {}) {
+            const geometry = new THREE.CylinderGeometry(radiusTop, radiusBottom, height, segments);
+            const mesh = new THREE.Mesh(geometry, material);
+            mesh.name = name;
+            mesh.position.copy(position);
+            mesh.rotation.set(
+                options.rotation?.x ?? 0,
+                options.rotation?.y ?? 0,
+                options.rotation?.z ?? 0
+            );
+            mesh.castShadow = options.castShadow ?? true;
+            mesh.receiveShadow = options.receiveShadow ?? true;
+            parent.add(mesh);
+            return mesh;
+        }
+
+        function addSphere(parent, name, radius, position, material, options = {}) {
+            const geometry = new THREE.SphereGeometry(radius, 24, 16);
+            const mesh = new THREE.Mesh(geometry, material);
+            mesh.name = name;
+            mesh.position.copy(position);
+            mesh.castShadow = options.castShadow ?? true;
+            mesh.receiveShadow = options.receiveShadow ?? true;
+            parent.add(mesh);
+            return mesh;
+        }
+
+        function createTextTexture(lines, options = {}) {
+            const textureCanvas = document.createElement("canvas");
+            textureCanvas.width = options.width ?? 512;
+            textureCanvas.height = options.height ?? 256;
+
+            const ctx = textureCanvas.getContext("2d");
+            const bg = options.background ?? "#020617";
+            const fg = options.color ?? "#22c55e";
+            const accent = options.accent ?? "rgba(34, 197, 94, 0.22)";
+
+            ctx.fillStyle = bg;
+            ctx.fillRect(0, 0, textureCanvas.width, textureCanvas.height);
+
+            ctx.fillStyle = accent;
+            for (let y = 0; y < textureCanvas.height; y += 8) {
+                ctx.fillRect(0, y, textureCanvas.width, 2);
+            }
+
+            ctx.strokeStyle = "rgba(255,255,255,0.1)";
+            ctx.lineWidth = 4;
+            ctx.strokeRect(12, 12, textureCanvas.width - 24, textureCanvas.height - 24);
+
+            ctx.shadowColor = fg;
+            ctx.shadowBlur = 18;
+            ctx.fillStyle = fg;
+            ctx.textAlign = "center";
+            ctx.textBaseline = "middle";
+            ctx.font = `${options.fontSize ?? 44}px Courier New`;
+
+            const textLines = Array.isArray(lines) ? lines : [lines];
+            const lineHeight = options.lineHeight ?? 52;
+            const startY = textureCanvas.height / 2 - ((textLines.length - 1) * lineHeight) / 2;
+
+            textLines.forEach((line, index) => {
+                ctx.fillText(line, textureCanvas.width / 2, startY + index * lineHeight);
+            });
+
+            ctx.shadowBlur = 0;
+
+            const texture = new THREE.CanvasTexture(textureCanvas);
+            texture.colorSpace = THREE.SRGBColorSpace;
+            texture.anisotropy = renderer.capabilities.getMaxAnisotropy();
+            return texture;
+        }
+
+        function createSign(parent, text, position, rotationY = 0, color = "#67e8f9") {
+            const texture = createTextTexture(text, {
+                width: 768,
+                height: 256,
+                fontSize: 44,
+                lineHeight: 54,
+                color,
+                background: "#08111f",
+                accent: "rgba(6, 182, 212, 0.12)"
+            });
+
+            const material = new THREE.MeshBasicMaterial({
+                map: texture,
+                transparent: true
+            });
+
+            const sign = new THREE.Mesh(new THREE.PlaneGeometry(2.9, 0.96), material);
+            sign.position.copy(position);
+            sign.rotation.y = rotationY;
+            sign.castShadow = false;
+            sign.receiveShadow = false;
+            parent.add(sign);
+            return sign;
+        }
+
+        const world = new THREE.Group();
+        scene.add(world);
+
+        addBox(world, "mainDevRoomFloor", new THREE.Vector3(42, 0.5, 42), new THREE.Vector3(0, -0.25, 0), materials.floor, {
+            castShadow: false,
+            receiveShadow: true
+        });
+
+        addBox(world, "lowerDarkBase", new THREE.Vector3(45, 0.42, 45), new THREE.Vector3(0, -0.82, 0), materials.floorDark, {
+            castShadow: false,
+            receiveShadow: true
+        });
+
+        addBox(world, "backWall", new THREE.Vector3(42, 5.2, 0.32), new THREE.Vector3(0, 2.35, -21), materials.wall, {
+            castShadow: false,
+            receiveShadow: true
+        });
+
+        addBox(world, "leftWall", new THREE.Vector3(0.32, 5.2, 42), new THREE.Vector3(-21, 2.35, 0), materials.wallDark, {
+            castShadow: false,
+            receiveShadow: true
+        });
+
+        for (let x = -18; x <= 18; x += 3) {
+            addBox(world, "gridLineZ", new THREE.Vector3(0.035, 0.06, 42), new THREE.Vector3(x, 0.04, 0), materials.gridLine, {
+                castShadow: false,
+                receiveShadow: false
+            });
+        }
+
+        for (let z = -18; z <= 18; z += 3) {
+            addBox(world, "gridLineX", new THREE.Vector3(42, 0.06, 0.035), new THREE.Vector3(0, 0.04, z), materials.gridLine, {
+                castShadow: false,
+                receiveShadow: false
+            });
+        }
+
+        function createServerRack(parent, name, position, rotationY = 0) {
+            const group = new THREE.Group();
+            group.name = name;
+            group.position.copy(position);
+            group.rotation.y = rotationY;
+            parent.add(group);
+
+            addBox(group, `${name}_body`, new THREE.Vector3(1.15, 3.0, 1.0), new THREE.Vector3(0, 1.5, 0), materials.blackMetal);
+            addBox(group, `${name}_glass`, new THREE.Vector3(0.08, 2.45, 0.74), new THREE.Vector3(0, 1.55, 0.53), materials.glass);
+
+            for (let i = 0; i < 6; i++) {
+                const lightMat = i % 2 === 0 ? materials.greenGlow : materials.cyanGlow;
+                addBox(group, `${name}_led_${i}`, new THREE.Vector3(0.12, 0.08, 0.06), new THREE.Vector3(-0.38 + i * 0.15, 2.55, 0.59), lightMat, {
+                    castShadow: false,
+                    receiveShadow: false
+                });
+            }
+
+            return group;
+        }
+
+        function createProjectStation(parent, name, position, signLines, signColor, material) {
+            const group = new THREE.Group();
+            group.name = name;
+            group.position.copy(position);
+            parent.add(group);
+
+            addBox(group, `${name}_platform`, new THREE.Vector3(5.2, 0.28, 4.6), new THREE.Vector3(0, 0.14, 0), materials.floorDark);
+            addBox(group, `${name}_desk`, new THREE.Vector3(3.6, 0.25, 1.2), new THREE.Vector3(0, 1.05, -0.35), materials.wood);
+            addBox(group, `${name}_screenBody`, new THREE.Vector3(1.45, 0.85, 0.16), new THREE.Vector3(0, 1.75, -0.8), materials.blackMetal);
+            addBox(group, `${name}_screenGlow`, new THREE.Vector3(1.18, 0.58, 0.05), new THREE.Vector3(0, 1.75, -0.7), material);
+            addBox(group, `${name}_tower`, new THREE.Vector3(0.7, 1.4, 0.8), new THREE.Vector3(1.65, 0.8, -0.25), materials.blackMetal);
+            createSign(group, signLines, new THREE.Vector3(0, 2.95, -1.1), 0, signColor);
+
+            return group;
+        }
+
+        createProjectStation(
+            world,
+            "aiTilStation",
+            new THREE.Vector3(-11.5, 0, -8.2),
+            ["AI TIL", "SUMMARIZER"],
+            "#c4b5fd",
+            materials.purple
+        );
+
+        createProjectStation(
+            world,
+            "memoryStation",
+            new THREE.Vector3(11.5, 0, -8.2),
+            ["MEMORY", "CARD MATCH"],
+            "#fda4af",
+            materials.red
+        );
+
+        createProjectStation(
+            world,
+            "timezoneStation",
+            new THREE.Vector3(-11.5, 0, 7.2),
+            ["TIMEZONE", "DASHBOARD"],
+            "#fde68a",
+            materials.yellowGlow
+        );
+
+        createProjectStation(
+            world,
+            "nextStation",
+            new THREE.Vector3(11.5, 0, 7.2),
+            ["NEON", "REVENANT"],
+            "#86efac",
+            materials.greenGlow
+        );
+
+        createServerRack(world, "serverRackA", new THREE.Vector3(-17.2, 0, -15.2), Math.PI * 0.12);
+        createServerRack(world, "serverRackB", new THREE.Vector3(-15.7, 0, -15.5), Math.PI * 0.12);
+        createServerRack(world, "serverRackC", new THREE.Vector3(16.8, 0, -15.1), -Math.PI * 0.12);
+        createServerRack(world, "serverRackD", new THREE.Vector3(15.3, 0, -15.5), -Math.PI * 0.12);
+
+        createSign(world, ["JUNG TAE HUN", "DEV WORLD"], new THREE.Vector3(0, 4.2, -20.75), 0, "#67e8f9");
+
+        for (let i = 0; i < 12; i++) {
+            const x = -17 + i * 3.1;
+            const z = 16.5 + Math.sin(i) * 0.7;
+            addBox(world, "floatingCodePanel", new THREE.Vector3(1.8, 0.85, 0.06), new THREE.Vector3(x, 2.8 + Math.sin(i * 0.7) * 0.35, z), i % 2 === 0 ? materials.cyanGlow : materials.greenGlow, {
+                rotation: { x: 0, y: Math.sin(i) * 0.35, z: Math.sin(i * 0.5) * 0.08 },
+                castShadow: false,
+                receiveShadow: false
+            });
+        }
+
+        const terminalStation = new THREE.Group();
+        terminalStation.name = "terminalStation";
+        terminalStation.position.set(0, 0, -14);
+        world.add(terminalStation);
+
+        addBox(terminalStation, "terminalPlatform", new THREE.Vector3(8.1, 0.28, 5.7), new THREE.Vector3(0, 0.14, 0), materials.floorDark);
+        addBox(terminalStation, "terminalBackWall", new THREE.Vector3(8.1, 3.8, 0.22), new THREE.Vector3(0, 2.02, -2.75), materials.wall);
+        addBox(terminalStation, "terminalLeftPillar", new THREE.Vector3(0.32, 3.55, 0.5), new THREE.Vector3(-3.55, 1.9, -2.45), materials.cyanGlow);
+        addBox(terminalStation, "terminalRightPillar", new THREE.Vector3(0.32, 3.55, 0.5), new THREE.Vector3(3.55, 1.9, -2.45), materials.pinkGlow);
+        createSign(terminalStation, ["CRT TERMINAL", "DUNGEON DESK"], new THREE.Vector3(0, 3.75, -2.62), 0, "#22ff88");
+
+        addBox(terminalStation, "deskTop", new THREE.Vector3(4.4, 0.26, 1.45), new THREE.Vector3(0, 1.08, -0.72), materials.wood);
+        addBox(terminalStation, "deskBackPanel", new THREE.Vector3(4.4, 0.75, 0.16), new THREE.Vector3(0, 0.66, -1.36), materials.woodDark);
+        addBox(terminalStation, "deskLegLeftFront", new THREE.Vector3(0.22, 1.02, 0.22), new THREE.Vector3(-1.92, 0.5, -0.12), materials.woodDark);
+        addBox(terminalStation, "deskLegRightFront", new THREE.Vector3(0.22, 1.02, 0.22), new THREE.Vector3(1.92, 0.5, -0.12), materials.woodDark);
+        addBox(terminalStation, "deskLegLeftBack", new THREE.Vector3(0.22, 1.02, 0.22), new THREE.Vector3(-1.92, 0.5, -1.28), materials.woodDark);
+        addBox(terminalStation, "deskLegRightBack", new THREE.Vector3(0.22, 1.02, 0.22), new THREE.Vector3(1.92, 0.5, -1.28), materials.woodDark);
+
+        const screenTexture = createTextTexture(
+            ["TERMINAL", "DUNGEON", "CLICK / ENTER"],
+            {
+                width: 512,
+                height: 384,
+                fontSize: 42,
+                lineHeight: 54,
+                color: "#22ff88",
+                accent: "rgba(34, 255, 136, 0.16)",
+                background: "#020617"
+            }
+        );
+
+        const screenMaterial = new THREE.MeshStandardMaterial({
+            map: screenTexture,
+            emissiveMap: screenTexture,
+            emissive: new THREE.Color(0x22ff88),
+            emissiveIntensity: 1.45,
+            roughness: 0.12,
+            metalness: 0.04
+        });
+
+        const monitorGroup = new THREE.Group();
+        monitorGroup.name = "crtMonitorGroup";
+        terminalStation.add(monitorGroup);
+
+        addBox(monitorGroup, "crtMonitorBody", new THREE.Vector3(2.05, 1.32, 0.92), new THREE.Vector3(0, 1.82, -0.73), materials.monitorBody);
+        addBox(monitorGroup, "crtMonitorBezel", new THREE.Vector3(1.68, 0.95, 0.08), new THREE.Vector3(0, 1.88, -0.225), materials.monitorDark);
+
+        const screenMesh = addBox(
+            monitorGroup,
+            "monitorScreen",
+            new THREE.Vector3(1.42, 0.72, 0.045),
+            new THREE.Vector3(0, 1.88, -0.165),
+            screenMaterial
+        );
+
+        addBox(monitorGroup, "crtBottomVent", new THREE.Vector3(1.28, 0.12, 0.055), new THREE.Vector3(0, 1.25, -0.15), materials.blackMetal);
+        addBox(monitorGroup, "crtStand", new THREE.Vector3(0.54, 0.34, 0.44), new THREE.Vector3(0, 1.06, -0.72), materials.monitorBody);
+        addBox(monitorGroup, "crtBase", new THREE.Vector3(1.25, 0.16, 0.78), new THREE.Vector3(0, 0.88, -0.72), materials.monitorBody);
+        addBox(terminalStation, "keyboardBase", new THREE.Vector3(1.68, 0.12, 0.46), new THREE.Vector3(0, 1.24, 0.12), materials.blackMetal);
+
+        for (let row = 0; row < 3; row++) {
+            for (let col = 0; col < 9; col++) {
+                addBox(
+                    terminalStation,
+                    `keyboardKey_${row}_${col}`,
+                    new THREE.Vector3(0.12, 0.035, 0.08),
+                    new THREE.Vector3(-0.58 + col * 0.145, 1.325, -0.005 + row * 0.13),
+                    row === 1 && col === 4 ? materials.greenGlow : materials.metal
+                );
+            }
+        }
+
+        addBox(terminalStation, "mouse", new THREE.Vector3(0.35, 0.1, 0.48), new THREE.Vector3(1.35, 1.25, 0.1), materials.blackMetal, {
+            rotation: { x: 0, y: -0.32, z: 0 }
+        });
+
+        addBox(terminalStation, "pcTower", new THREE.Vector3(0.74, 1.5, 1.0), new THREE.Vector3(2.85, 0.75, -0.72), materials.blackMetal);
+        addBox(terminalStation, "pcTowerGlass", new THREE.Vector3(0.055, 1.1, 0.74), new THREE.Vector3(2.47, 0.85, -0.72), materials.cyanGlow);
+        addSphere(terminalStation, "pcFanTop", 0.18, new THREE.Vector3(2.46, 1.1, -0.93), materials.cyanGlow);
+        addSphere(terminalStation, "pcFanBottom", 0.18, new THREE.Vector3(2.46, 0.55, -0.53), materials.pinkGlow);
+
+        const player = new THREE.Group();
+        player.name = "developerAvatar";
+        player.position.set(0, 0.02, 8.5);
+        scene.add(player);
+
+        const playerParts = new THREE.Group();
+        playerParts.name = "developerAvatarParts";
+        player.add(playerParts);
+
+        addBox(playerParts, "developerShoesLeft", new THREE.Vector3(0.24, 0.12, 0.42), new THREE.Vector3(-0.18, 0.08, 0), materials.blackMetal);
+        addBox(playerParts, "developerShoesRight", new THREE.Vector3(0.24, 0.12, 0.42), new THREE.Vector3(0.18, 0.08, 0), materials.blackMetal);
+        addBox(playerParts, "developerLegLeft", new THREE.Vector3(0.22, 0.72, 0.24), new THREE.Vector3(-0.17, 0.48, 0), materials.pants);
+        addBox(playerParts, "developerLegRight", new THREE.Vector3(0.22, 0.72, 0.24), new THREE.Vector3(0.17, 0.48, 0), materials.pants);
+        addBox(playerParts, "developerBody", new THREE.Vector3(0.72, 0.82, 0.34), new THREE.Vector3(0, 1.14, 0), materials.hoodie);
+        addBox(playerParts, "developerHood", new THREE.Vector3(0.48, 0.32, 0.2), new THREE.Vector3(0, 1.43, 0.17), materials.hoodie);
+        addSphere(playerParts, "developerHead", 0.28, new THREE.Vector3(0, 1.76, 0), materials.skin);
+        addBox(playerParts, "developerHair", new THREE.Vector3(0.46, 0.18, 0.36), new THREE.Vector3(0, 1.96, -0.02), materials.hair);
+        addBox(playerParts, "developerGlassesLeft", new THREE.Vector3(0.18, 0.045, 0.035), new THREE.Vector3(-0.1, 1.78, -0.255), materials.blackMetal);
+        addBox(playerParts, "developerGlassesRight", new THREE.Vector3(0.18, 0.045, 0.035), new THREE.Vector3(0.1, 1.78, -0.255), materials.blackMetal);
+        addBox(playerParts, "developerArmLeft", new THREE.Vector3(0.18, 0.68, 0.2), new THREE.Vector3(-0.47, 1.08, -0.02), materials.hoodie, {
+            rotation: { x: 0.08, y: 0, z: 0.12 }
+        });
+        addBox(playerParts, "developerArmRight", new THREE.Vector3(0.18, 0.68, 0.2), new THREE.Vector3(0.47, 1.08, -0.02), materials.hoodie, {
+            rotation: { x: 0.08, y: 0, z: -0.12 }
+        });
+        addBox(playerParts, "developerLaptopBackpack", new THREE.Vector3(0.62, 0.58, 0.16), new THREE.Vector3(0, 1.15, 0.27), materials.laptop);
+        addBox(playerParts, "developerLaptopIcon", new THREE.Vector3(0.32, 0.08, 0.025), new THREE.Vector3(0, 1.17, 0.365), materials.greenGlow, {
+            castShadow: false,
+            receiveShadow: false
+        });
+
+        const starGeometry = new THREE.BufferGeometry();
+        const starCount = 620;
+        const starPositions = new Float32Array(starCount * 3);
+
+        for (let i = 0; i < starCount; i++) {
+            starPositions[i * 3 + 0] = (Math.random() - 0.5) * 90;
+            starPositions[i * 3 + 1] = Math.random() * 13 + 0.4;
+            starPositions[i * 3 + 2] = (Math.random() - 0.5) * 90;
+        }
+
+        starGeometry.setAttribute("position", new THREE.BufferAttribute(starPositions, 3));
+
+        const starMaterial = new THREE.PointsMaterial({
+            color: 0x7dd3fc,
+            size: 0.04,
+            transparent: true,
+            opacity: 0.34,
+            depthWrite: false
+        });
+
+        const stars = new THREE.Points(starGeometry, starMaterial);
+        scene.add(stars);
+
+        const keys = {
+            forward: false,
+            backward: false,
+            left: false,
+            right: false,
+            sprint: false
+        };
+
+        const playerState = {
+            velocity: new THREE.Vector3(),
+            speed: 5.2,
+            sprintSpeed: 8.2,
+            damping: 12
+        };
+
+        let cameraYaw = 0;
+        let cameraPitch = 0.62;
+        let isDraggingCamera = false;
+        let lastPointer = { x: 0, y: 0 };
+
+        const raycaster = new THREE.Raycaster();
+        const pointer = new THREE.Vector2();
+        const interactables = [screenMesh];
+
+        let isGameOpen = false;
+        let isTransitioning = false;
+        let isNearTerminal = false;
+        let pointerDown = null;
+        let isScreenHovered = false;
+
+        const projectPortals = [
+            {
+                id: "aiTilStation",
+                zone: "AI LOG COMPILER",
+                label: "AI TIL Summarizer Nearby — Press Enter to Open",
+                position: new THREE.Vector3(-11.5, 0, -8.2),
+                radius: 4.8,
+                link: "../cyber-compiler/index.html",
+                shellLabel: "CYBER-COMPILER INJECTED"
+            },
+            {
+                id: "memoryStation",
+                zone: "RAM SECTOR DEFRAG",
+                label: "Memory Card Match Nearby — Press Enter to Open",
+                position: new THREE.Vector3(11.5, 0, -8.2),
+                radius: 4.8,
+                link: "../ram-defrag/index.html",
+                shellLabel: "RAM-DEFRAG INJECTED"
+            },
+            {
+                id: "timezoneStation",
+                zone: "GLOBAL MATRIX CLOCK",
+                label: "Timezone Dashboard Nearby — Press Enter to Open",
+                position: new THREE.Vector3(-11.5, 0, 7.2),
+                radius: 4.8,
+                link: "../cyber-clock/index.html",
+                shellLabel: "GLOBAL-MATRIX-CLOCK INJECTED"
+            },
+            {
+                id: "nextStation",
+                zone: "NEON REVENANT",
+                label: "NEON_REVENANT Desk Nearby — Press Enter to Open",
+                position: new THREE.Vector3(11.5, 0, 7.2),
+                radius: 4.8,
+                link: "../neon-revenant/index.html",
+                shellLabel: "NEON-REVENANT INJECTED"
+            }
+        ];
+
+        let activeProjectPortal = null;
+
+        function setPointerFromEvent(event) {
+            const rect = renderer.domElement.getBoundingClientRect();
+            pointer.x = ((event.clientX - rect.left) / rect.width) * 2 - 1;
+            pointer.y = -((event.clientY - rect.top) / rect.height) * 2 + 1;
+        }
+
+        function getScreenIntersection(event) {
+            setPointerFromEvent(event);
+            raycaster.setFromCamera(pointer, camera);
+            const hits = raycaster.intersectObjects(interactables, false);
+            return hits.length > 0 ? hits[0] : null;
+        }
+
+        function setKey(event, value) {
+            if (event.code === "KeyW" || event.code === "ArrowUp") keys.forward = value;
+            if (event.code === "KeyS" || event.code === "ArrowDown") keys.backward = value;
+            if (event.code === "KeyA" || event.code === "ArrowLeft") keys.left = value;
+            if (event.code === "KeyD" || event.code === "ArrowRight") keys.right = value;
+            if (event.code === "ShiftLeft" || event.code === "ShiftRight") keys.sprint = value;
+        }
+
+        function focusGameFrame() {
+            try {
+                gameFrame.focus();
+
+                if (gameFrame.contentWindow) {
+                    gameFrame.contentWindow.focus();
+                }
+            } catch (error) {
+                gameFrame.focus();
+            }
+        }
+
+        function isTerminalDungeonFrame() {
+            return gameFrame.src.includes("/terminal-dungeon/") || gameFrame.src.includes("../terminal-dungeon/");
+        }
+
+        function installTerminalDungeonInputPatch() {
+            if (!isTerminalDungeonFrame()) return;
+
+            try {
+                const frameWindow = gameFrame.contentWindow;
+                const frameDocument = gameFrame.contentDocument || frameWindow.document;
+
+                if (!frameWindow || !frameDocument || frameWindow.__retroRoomInputPatchInstalled) return;
+
+                frameWindow.__retroRoomInputPatchInstalled = true;
+
+                const recoverInput = () => {
+                    const cmdInput = frameDocument.getElementById("cmd-input");
+                    const gachaScreen = frameDocument.getElementById("gacha-screen");
+                    const gachaCardMeta = frameDocument.getElementById("gacha-card-meta");
+
+                    if (!cmdInput || cmdInput.disabled) return;
+
+                    if (gachaScreen) {
+                        const screenStyle = frameWindow.getComputedStyle(gachaScreen);
+                        const metaText = gachaCardMeta ? gachaCardMeta.textContent : "";
+                        const isLegendResult = metaText.includes("HARDWARE OVERFLOW") || metaText.includes("마스터") || metaText.includes("권한 우회");
+                        const overlayStillCatchingInput = screenStyle.pointerEvents !== "none";
+
+                        if (overlayStillCatchingInput && isLegendResult) {
+                            gachaScreen.style.pointerEvents = "none";
+                            gachaScreen.style.opacity = "0";
+                        }
+                    }
+
+                    frameWindow.requestAnimationFrame(() => {
+                        cmdInput.removeAttribute("disabled");
+                        cmdInput.focus();
+                    });
+                };
+
+                const focusTimer = frameWindow.setInterval(recoverInput, 320);
+
+                frameDocument.addEventListener("pointerdown", () => {
+                    frameWindow.setTimeout(recoverInput, 40);
+                }, true);
+
+                frameDocument.addEventListener("keydown", () => {
+                    frameWindow.setTimeout(recoverInput, 40);
+                }, true);
+
+                frameWindow.addEventListener("beforeunload", () => {
+                    frameWindow.clearInterval(focusTimer);
+                });
+            } catch (error) {}
+        }
+
+        function easeInOutCubic(t) {
+            return t < 0.5
+                ? 4 * t * t * t
+                : 1 - Math.pow(-2 * t + 2, 3) / 2;
+        }
+
+        function animateCameraTo(position, target, duration, onComplete) {
+            const startPosition = camera.position.clone();
+            const startQuaternion = camera.quaternion.clone();
+
+            const tempCamera = camera.clone();
+            tempCamera.position.copy(position);
+            tempCamera.lookAt(target);
+
+            const endPosition = position.clone();
+            const endQuaternion = tempCamera.quaternion.clone();
+            const startTime = performance.now();
+
+            function step(now) {
+                const elapsed = now - startTime;
+                const progress = Math.min(elapsed / duration, 1);
+                const eased = easeInOutCubic(progress);
+
+                camera.position.lerpVectors(startPosition, endPosition, eased);
+                camera.quaternion.slerpQuaternions(startQuaternion, endQuaternion, eased);
+
+                if (progress < 1) {
+                    requestAnimationFrame(step);
+                } else {
+                    camera.position.copy(endPosition);
+                    camera.quaternion.copy(endQuaternion);
+                    if (typeof onComplete === "function") onComplete();
+                }
+            }
+
+            requestAnimationFrame(step);
+        }
+
+        function hideWorldUI() {
+            hud.classList.add("is-hidden");
+            controlsPanel.classList.add("is-hidden");
+            devStatus.classList.add("is-hidden");
+            zoneBanner.classList.remove("active");
+            backLink.style.opacity = "0";
+            backLink.style.pointerEvents = "none";
+        }
+
+        function showWorldUI() {
+            hud.classList.remove("is-hidden");
+            controlsPanel.classList.remove("is-hidden");
+            devStatus.classList.remove("is-hidden");
+            backLink.style.opacity = "1";
+            backLink.style.pointerEvents = "auto";
+        }
+
+        function openTerminalDungeon() {
+            if (isTransitioning || isGameOpen || !isNearTerminal) return;
+
+            isTransitioning = true;
+            hideWorldUI();
+            gameShell.dataset.game = "TERMINAL-DUNGEON INJECTED";
+            gameFrame.src = "../terminal-dungeon/index.html";
+            bootIndicator.textContent = "Injecting terminal-dungeon...";
+            bootIndicator.classList.add("active");
+            document.body.style.cursor = "default";
+
+            scene.updateMatrixWorld(true);
+
+            const screenWorldPosition = new THREE.Vector3();
+            const screenWorldQuaternion = new THREE.Quaternion();
+            const screenNormal = new THREE.Vector3(0, 0, 1);
+
+            screenMesh.getWorldPosition(screenWorldPosition);
+            screenMesh.getWorldQuaternion(screenWorldQuaternion);
+            screenNormal.applyQuaternion(screenWorldQuaternion).normalize();
+
+            const zoomPosition = screenWorldPosition.clone().add(screenNormal.multiplyScalar(0.82));
+            zoomPosition.y += 0.03;
+
+            const zoomTarget = screenWorldPosition.clone();
+            zoomTarget.y += 0.01;
+
+            animateCameraTo(zoomPosition, zoomTarget, 1450, () => {
+                gameLayer.classList.add("active");
+                gameLayer.setAttribute("aria-hidden", "false");
+                exitButton.classList.add("active");
+                bootIndicator.classList.remove("active");
+                isTransitioning = false;
+                isGameOpen = true;
+
+                setTimeout(() => {
+                    focusGameFrame();
+                    installTerminalDungeonInputPatch();
+                }, 260);
+
+                setTimeout(() => {
+                    installTerminalDungeonInputPatch();
+                }, 900);
+            });
+        }
+
+
+        function openProjectPortal(portal) {
+            if (isTransitioning || isGameOpen || !portal) return;
+
+            isTransitioning = true;
+            hideWorldUI();
+            gameShell.dataset.game = portal.shellLabel;
+            gameFrame.src = portal.link;
+            bootIndicator.textContent = `[ INJECTING ${portal.zone}... ]`;
+            bootIndicator.classList.add("active");
+            document.body.style.cursor = "default";
+
+            setTimeout(() => {
+                gameLayer.classList.add("active");
+                gameLayer.setAttribute("aria-hidden", "false");
+                exitButton.classList.add("active");
+                bootIndicator.classList.remove("active");
+                isTransitioning = false;
+                isGameOpen = true;
+
+                setTimeout(() => {
+                    focusGameFrame();
+                }, 260);
+            }, 520);
+        }
+
+        function getThirdPersonCameraPosition() {
+            const distance = 7.4;
+            const height = 4.6;
+
+            const offset = new THREE.Vector3(
+                Math.sin(cameraYaw) * distance,
+                height + Math.sin(cameraPitch - 0.62) * 1.2,
+                Math.cos(cameraYaw) * distance
+            );
+
+            return player.position.clone().add(offset);
+        }
+
+        function getThirdPersonTarget() {
+            return player.position.clone().add(new THREE.Vector3(0, 1.35, 0));
+        }
+
+        function exitTerminalDungeon() {
+            if (isTransitioning || !isGameOpen) return;
+
+            isTransitioning = true;
+            isGameOpen = false;
+
+            gameLayer.classList.remove("active");
+            gameLayer.setAttribute("aria-hidden", "true");
+            exitButton.classList.remove("active");
+            bootIndicator.classList.remove("active");
+
+            try {
+                if (gameFrame.contentWindow) {
+                    gameFrame.contentWindow.blur();
+                }
+            } catch (error) {}
+
+            window.focus();
+
+            const exitCameraPosition = getThirdPersonCameraPosition();
+            const exitTarget = getThirdPersonTarget();
+
+            setTimeout(() => {
+                gameFrame.src = "about:blank";
+
+                animateCameraTo(exitCameraPosition, exitTarget, 1200, () => {
+                    showWorldUI();
+                    isTransitioning = false;
+                });
+            }, 180);
+        }
+
+        function updatePlayer(delta, elapsed) {
+            if (isGameOpen || isTransitioning) return;
+
+            const input = new THREE.Vector3();
+
+            const cameraForward = new THREE.Vector3(
+                -Math.sin(cameraYaw),
+                0,
+                -Math.cos(cameraYaw)
+            ).normalize();
+
+            const cameraRight = new THREE.Vector3(
+                Math.cos(cameraYaw),
+                0,
+                -Math.sin(cameraYaw)
+            ).normalize();
+
+            if (keys.forward) input.add(cameraForward);
+            if (keys.backward) input.sub(cameraForward);
+            if (keys.right) input.add(cameraRight);
+            if (keys.left) input.sub(cameraRight);
+
+            if (input.lengthSq() > 0) {
+                input.normalize();
+
+                const currentSpeed = keys.sprint ? playerState.sprintSpeed : playerState.speed;
+                const desiredVelocity = input.multiplyScalar(currentSpeed);
+
+                playerState.velocity.lerp(desiredVelocity, 1 - Math.pow(0.0001, delta));
+
+                const targetRotation = Math.atan2(
+                    -playerState.velocity.x,
+                    -playerState.velocity.z
+                );
+
+                let rotationDiff = targetRotation - player.rotation.y;
+                rotationDiff = Math.atan2(Math.sin(rotationDiff), Math.cos(rotationDiff));
+
+                player.rotation.y += rotationDiff * (1 - Math.pow(0.0005, delta));
+            } else {
+                playerState.velocity.lerp(new THREE.Vector3(0, 0, 0), 1 - Math.pow(0.00008, delta));
+            }
+
+            player.position.add(playerState.velocity.clone().multiplyScalar(delta));
+
+            player.position.x = THREE.MathUtils.clamp(player.position.x, -18.5, 18.5);
+            player.position.z = THREE.MathUtils.clamp(player.position.z, -18.5, 18.5);
+
+            const movementPower = THREE.MathUtils.clamp(playerState.velocity.length() / playerState.sprintSpeed, 0, 1);
+            playerParts.position.y = Math.sin(elapsed * 10) * 0.045 * movementPower;
+
+            const leftLeg = playerParts.getObjectByName("developerLegLeft");
+            const rightLeg = playerParts.getObjectByName("developerLegRight");
+            const leftArm = playerParts.getObjectByName("developerArmLeft");
+            const rightArm = playerParts.getObjectByName("developerArmRight");
+
+            if (leftLeg && rightLeg && leftArm && rightArm) {
+                leftLeg.rotation.x = Math.sin(elapsed * 9) * 0.32 * movementPower;
+                rightLeg.rotation.x = -Math.sin(elapsed * 9) * 0.32 * movementPower;
+                leftArm.rotation.x = -Math.sin(elapsed * 9) * 0.24 * movementPower + 0.08;
+                rightArm.rotation.x = Math.sin(elapsed * 9) * 0.24 * movementPower + 0.08;
+            }
+        }
+
+        function updateCamera(delta) {
+            if (isGameOpen || isTransitioning) return;
+
+            const desiredPosition = getThirdPersonCameraPosition();
+            const desiredTarget = getThirdPersonTarget();
+
+            const cameraLerp = 1 - Math.pow(0.001, delta);
+            camera.position.lerp(desiredPosition, cameraLerp * 0.88);
+
+            const currentDirection = new THREE.Vector3();
+            camera.getWorldDirection(currentDirection);
+
+            const currentTarget = camera.position.clone().add(currentDirection.multiplyScalar(8));
+            currentTarget.lerp(desiredTarget, cameraLerp);
+
+            camera.lookAt(currentTarget);
+        }
+
+        function updateZone() {
+            const terminalWorldPosition = new THREE.Vector3(0, 0, -14);
+            const distance = player.position.distanceTo(terminalWorldPosition);
+
+            isNearTerminal = distance < 5.4;
+            activeProjectPortal = null;
+
+            for (const portal of projectPortals) {
+                const portalDistance = player.position.distanceTo(portal.position);
+
+                if (portalDistance < portal.radius) {
+                    activeProjectPortal = portal;
+                    break;
+                }
+            }
+
+            if (isNearTerminal && !isGameOpen && !isTransitioning) {
+                zoneBanner.textContent = "CRT Terminal Desk Nearby — Press Enter or Click Screen";
+                zoneBanner.classList.add("active");
+                zoneName.textContent = "CRT TERMINAL";
+                return;
+            }
+
+            if (activeProjectPortal && !isGameOpen && !isTransitioning) {
+                zoneBanner.textContent = activeProjectPortal.label;
+                zoneBanner.classList.add("active");
+                zoneName.textContent = activeProjectPortal.zone;
+                return;
+            }
+
+            zoneBanner.classList.remove("active");
+
+            if (player.position.x < -7 && player.position.z < -3) zoneName.textContent = "AI LAB";
+            else if (player.position.x > 7 && player.position.z < -3) zoneName.textContent = "MEMORY ZONE";
+            else if (player.position.x < -7 && player.position.z > 3) zoneName.textContent = "TIMEZONE ZONE";
+            else if (player.position.x > 7 && player.position.z > 3) zoneName.textContent = "NEON REVENANT";
+            else zoneName.textContent = "DEV ROOM";
+        }
+
+        function updateScreenHover(event) {
+            if (isGameOpen || isTransitioning) {
+                document.body.style.cursor = "default";
+                return;
+            }
+
+            const hit = getScreenIntersection(event);
+            isScreenHovered = Boolean(hit && hit.object.name === "monitorScreen" && isNearTerminal);
+            document.body.style.cursor = isScreenHovered ? "pointer" : "default";
+        }
+
+        renderer.domElement.addEventListener("pointerdown", (event) => {
+            pointerDown = {
+                x: event.clientX,
+                y: event.clientY,
+                time: performance.now()
+            };
+
+            isDraggingCamera = true;
+            lastPointer.x = event.clientX;
+            lastPointer.y = event.clientY;
+        });
+
+        renderer.domElement.addEventListener("pointermove", (event) => {
+            if (isDraggingCamera && !isGameOpen && !isTransitioning) {
+                const dx = event.clientX - lastPointer.x;
+                const dy = event.clientY - lastPointer.y;
+
+                cameraYaw -= dx * 0.004;
+                cameraPitch = THREE.MathUtils.clamp(cameraPitch + dy * 0.003, 0.3, 1.1);
+
+                lastPointer.x = event.clientX;
+                lastPointer.y = event.clientY;
+            }
+
+            updateScreenHover(event);
+        });
+
+        renderer.domElement.addEventListener("pointerup", (event) => {
+            isDraggingCamera = false;
+
+            if (!pointerDown || isGameOpen || isTransitioning) return;
+
+            const dx = event.clientX - pointerDown.x;
+            const dy = event.clientY - pointerDown.y;
+            const distance = Math.hypot(dx, dy);
+            const elapsed = performance.now() - pointerDown.time;
+
+            pointerDown = null;
+
+            if (distance > 8 || elapsed > 500) return;
+
+            const hit = getScreenIntersection(event);
+
+            if (hit && hit.object.name === "monitorScreen" && isNearTerminal) {
+                openTerminalDungeon();
+            }
+        });
+
+        renderer.domElement.addEventListener("pointerleave", () => {
+            isDraggingCamera = false;
+            isScreenHovered = false;
+            document.body.style.cursor = "default";
+        });
+
+        window.addEventListener("keydown", (event) => {
+            if (event.repeat && event.code !== "Enter") return;
+
+            if (event.code === "Escape" && isGameOpen) {
+                exitTerminalDungeon();
+                return;
+            }
+
+            if (event.code === "Enter" && isNearTerminal && !isGameOpen) {
+                openTerminalDungeon();
+                return;
+            }
+
+            if (event.code === "Enter" && activeProjectPortal && !isGameOpen && !isTransitioning) {
+                openProjectPortal(activeProjectPortal);
+                return;
+            }
+
+            setKey(event, true);
+        });
+
+        window.addEventListener("keyup", (event) => {
+            setKey(event, false);
+        });
+
+        gameLayer.addEventListener("click", () => {
+            if (isGameOpen) focusGameFrame();
+        });
+
+        exitButton.addEventListener("click", exitTerminalDungeon);
+
+        gameFrame.addEventListener("load", () => {
+            if (!isGameOpen) return;
+
+            focusGameFrame();
+
+            setTimeout(() => {
+                installTerminalDungeonInputPatch();
+                focusGameFrame();
+            }, 180);
+
+            setTimeout(() => {
+                installTerminalDungeonInputPatch();
+            }, 900);
+        });
+
+        window.addEventListener("resize", () => {
+            sizes.width = window.innerWidth;
+            sizes.height = window.innerHeight;
+
+            camera.aspect = sizes.width / sizes.height;
+            camera.updateProjectionMatrix();
+
+            renderer.setSize(sizes.width, sizes.height);
+            renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+        });
+
+        const clock = new THREE.Clock();
+
+        function tick() {
+            const delta = Math.min(clock.getDelta(), 0.04);
+            const elapsed = clock.getElapsedTime();
+
+            updatePlayer(delta, elapsed);
+            updateCamera(delta);
+            updateZone();
+
+            const pulse = 1 + Math.sin(elapsed * 2.8) * 0.12;
+            const hoverBoost = isScreenHovered ? 0.75 : 0;
+
+            screenMaterial.emissiveIntensity = 1.45 * pulse + hoverBoost;
+            materials.cyanGlow.emissiveIntensity = 2.0 + Math.sin(elapsed * 2.2) * 0.35;
+            materials.pinkGlow.emissiveIntensity = 1.7 + Math.cos(elapsed * 1.9) * 0.28;
+            materials.greenGlow.emissiveIntensity = 1.4 + Math.sin(elapsed * 3.1) * 0.28;
+            materials.yellowGlow.emissiveIntensity = 0.9 + Math.sin(elapsed * 2.4) * 0.16;
+
+            cyanLight.intensity = 3.0 + Math.sin(elapsed * 2.1) * 0.35;
+            pinkLight.intensity = 2.5 + Math.cos(elapsed * 1.7) * 0.28;
+            terminalLight.intensity = 3.1 + Math.sin(elapsed * 3.4) * 0.45;
+
+            stars.rotation.y = elapsed * 0.012;
+            stars.rotation.x = Math.sin(elapsed * 0.2) * 0.012;
+
+            renderer.render(scene, camera);
+            requestAnimationFrame(tick);
+        }
+
+        tick();
+    </script>
+</body>
+</html>

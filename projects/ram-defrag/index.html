@@ -1,0 +1,1079 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>RAM Sector DEFRAG | Adaptive Iframe</title>
+    <style>
+        :root {
+            --bg: #05070a;
+            --green: #22c55e;
+            --cyan: #06b6d4;
+            --yellow: #facc15;
+            --red: #fb7185;
+            --white: #effcff;
+            --muted: #9defff;
+            --dark: #020617;
+            --card-size: 90px;
+            --grid-gap: 8px;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        html,
+        body {
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            background: var(--bg);
+            color: var(--white);
+            font-family: "Courier New", Consolas, monospace;
+        }
+
+        body {
+            background:
+                radial-gradient(circle at 18% 18%, rgba(34, 197, 94, 0.14), transparent 30%),
+                radial-gradient(circle at 84% 78%, rgba(6, 182, 212, 0.14), transparent 28%),
+                linear-gradient(135deg, #05070a 0%, #0b1018 55%, #05070a 100%);
+        }
+
+        body::before {
+            content: "";
+            position: fixed;
+            inset: 0;
+            opacity: 0.06;
+            pointer-events: none;
+            background-image:
+                linear-gradient(rgba(34, 197, 94, 0.32) 1px, transparent 1px),
+                linear-gradient(90deg, rgba(6, 182, 212, 0.2) 1px, transparent 1px);
+            background-size: 30px 30px;
+            z-index: 0;
+        }
+
+        body::after {
+            content: "";
+            position: fixed;
+            inset: 0;
+            pointer-events: none;
+            background: repeating-linear-gradient(
+                to bottom,
+                rgba(255, 255, 255, 0.03) 0,
+                rgba(255, 255, 255, 0.03) 1px,
+                transparent 2px,
+                transparent 6px
+            );
+            opacity: 0.13;
+            mix-blend-mode: screen;
+            z-index: 10;
+        }
+
+        .app {
+            position: relative;
+            z-index: 2;
+            width: 100vw;
+            height: 100vh;
+            height: 100dvh;
+            overflow: hidden;
+            padding: clamp(6px, 1vw, 12px);
+            display: grid;
+            grid-template-rows: auto minmax(0, 1fr) auto;
+            gap: clamp(5px, 0.8vw, 9px);
+        }
+
+        .topbar {
+            height: clamp(42px, 7.5vh, 62px);
+            min-height: 0;
+            border: 1px solid rgba(34, 197, 94, 0.42);
+            background:
+                linear-gradient(135deg, rgba(34, 197, 94, 0.13), rgba(6, 182, 212, 0.06)),
+                rgba(2, 6, 23, 0.8);
+            box-shadow:
+                0 0 24px rgba(34, 197, 94, 0.12),
+                inset 0 0 20px rgba(6, 182, 212, 0.05);
+            display: grid;
+            grid-template-columns: minmax(0, 1fr) auto;
+            align-items: center;
+            gap: 10px;
+            padding: 7px 10px;
+            overflow: hidden;
+        }
+
+        .eyebrow {
+            color: var(--cyan);
+            font-size: clamp(8px, 1vw, 10px);
+            letter-spacing: 0.16em;
+            text-transform: uppercase;
+            margin-bottom: 2px;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .title {
+            color: #fff;
+            font-size: clamp(18px, 3.4vw, 36px);
+            line-height: 0.9;
+            letter-spacing: -0.08em;
+            text-transform: uppercase;
+            text-shadow: 0 0 16px rgba(34, 197, 94, 0.24);
+            white-space: nowrap;
+        }
+
+        .sys-button {
+            border: 1px solid rgba(34, 197, 94, 0.55);
+            background:
+                linear-gradient(135deg, rgba(34, 197, 94, 0.12), rgba(6, 182, 212, 0.06)),
+                rgba(2, 6, 23, 0.88);
+            color: #d9ffe7;
+            font-family: inherit;
+            font-size: clamp(9px, 1vw, 11px);
+            letter-spacing: 0.1em;
+            padding: 7px 9px;
+            cursor: pointer;
+            text-decoration: none;
+            text-align: center;
+            white-space: nowrap;
+        }
+
+        .sys-button:hover {
+            border-color: rgba(6, 182, 212, 0.85);
+            box-shadow: 0 0 18px rgba(6, 182, 212, 0.16);
+        }
+
+        .main {
+            min-height: 0;
+            overflow: hidden;
+            display: grid;
+        }
+
+        .board-panel {
+            position: relative;
+            overflow: hidden;
+            min-height: 0;
+            border: 1px solid rgba(34, 197, 94, 0.34);
+            background:
+                linear-gradient(135deg, rgba(2, 6, 23, 0.88), rgba(12, 16, 23, 0.74));
+            box-shadow: 0 0 28px rgba(34, 197, 94, 0.1);
+            display: grid;
+            grid-template-rows: auto minmax(0, 1fr) auto;
+            gap: clamp(5px, 0.8vw, 8px);
+            padding: clamp(6px, 1vw, 10px);
+        }
+
+        .board-panel::before {
+            content: "";
+            position: absolute;
+            inset: 0;
+            pointer-events: none;
+            background:
+                linear-gradient(90deg, rgba(34, 197, 94, 0.035) 1px, transparent 1px),
+                linear-gradient(rgba(6, 182, 212, 0.028) 1px, transparent 1px);
+            background-size: 18px 18px;
+        }
+
+        .board-header {
+            position: relative;
+            z-index: 1;
+            display: grid;
+            grid-template-columns: minmax(0, 1fr) auto;
+            gap: 8px;
+            align-items: center;
+            border-bottom: 1px solid rgba(34, 197, 94, 0.22);
+            padding-bottom: 5px;
+            min-height: 0;
+        }
+
+        .board-title {
+            color: #fff;
+            font-size: clamp(15px, 2.6vw, 28px);
+            line-height: 0.95;
+            letter-spacing: -0.08em;
+            text-transform: uppercase;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .board-status {
+            color: var(--green);
+            font-size: clamp(8px, 1vw, 10px);
+            letter-spacing: 0.09em;
+            text-align: right;
+            min-width: 136px;
+            line-height: 1.25;
+        }
+
+        .grid-wrap {
+            position: relative;
+            z-index: 1;
+            min-height: 0;
+            min-width: 0;
+            display: grid;
+            place-items: center;
+            overflow: hidden;
+        }
+
+        .memory-grid {
+            width: calc((var(--card-size) * 4) + (var(--grid-gap) * 3));
+            height: calc((var(--card-size) * 4) + (var(--grid-gap) * 3));
+            display: grid;
+            grid-template-columns: repeat(4, var(--card-size));
+            grid-template-rows: repeat(4, var(--card-size));
+            gap: var(--grid-gap);
+            perspective: 900px;
+        }
+
+        .dashboard-row {
+            position: relative;
+            z-index: 3;
+            display: grid;
+            grid-template-columns: repeat(3, minmax(0, 1fr));
+            gap: 6px;
+            min-height: 32px;
+            max-height: 44px;
+        }
+
+        .meter {
+            border: 1px solid rgba(6, 182, 212, 0.28);
+            background: rgba(2, 6, 23, 0.72);
+            padding: 5px;
+            backdrop-filter: blur(8px);
+            overflow: hidden;
+        }
+
+        .meter-top {
+            display: flex;
+            justify-content: space-between;
+            gap: 6px;
+            color: var(--muted);
+            font-size: clamp(7px, 0.9vw, 9px);
+            letter-spacing: 0.07em;
+            margin-bottom: 4px;
+            white-space: nowrap;
+        }
+
+        .meter-value {
+            color: #fff;
+        }
+
+        .meter-shell {
+            height: 6px;
+            border: 1px solid rgba(34, 197, 94, 0.36);
+            background: rgba(0, 0, 0, 0.4);
+            overflow: hidden;
+        }
+
+        .meter-fill {
+            height: 100%;
+            width: 0%;
+            background: linear-gradient(90deg, var(--green), var(--cyan));
+            box-shadow: 0 0 10px rgba(34, 197, 94, 0.35);
+            transition: width 0.18s linear, background 0.18s ease;
+        }
+
+        .meter-fill.danger {
+            background: linear-gradient(90deg, var(--yellow), var(--red));
+        }
+
+        .defrag-beam {
+            position: absolute;
+            left: -20%;
+            top: 50%;
+            width: 140%;
+            height: 34px;
+            pointer-events: none;
+            opacity: 0;
+            transform: translateY(-50%) rotate(-10deg);
+            background: linear-gradient(90deg, transparent, rgba(6, 182, 212, 0.32), rgba(34, 197, 94, 0.22), transparent);
+            mix-blend-mode: screen;
+        }
+
+        .defrag-beam.active {
+            animation: beamSweep 0.42s ease;
+        }
+
+        .card {
+            width: var(--card-size);
+            height: var(--card-size);
+            border: 0;
+            background: transparent;
+            cursor: pointer;
+            font-family: inherit;
+            padding: 0;
+            position: relative;
+            transform: translateZ(0);
+        }
+
+        .card:disabled {
+            cursor: default;
+        }
+
+        .card-inner {
+            position: absolute;
+            inset: 0;
+            transform-style: preserve-3d;
+            transition: transform 0.28s cubic-bezier(.2,.8,.2,1);
+        }
+
+        .card.is-open .card-inner,
+        .card.is-fixed .card-inner {
+            transform: rotateY(180deg);
+        }
+
+        .face {
+            position: absolute;
+            inset: 0;
+            display: grid;
+            place-items: center;
+            border: 1px solid rgba(34, 197, 94, 0.38);
+            border-radius: 5px;
+            backface-visibility: hidden;
+            overflow: hidden;
+        }
+
+        .back {
+            background:
+                radial-gradient(circle at 50% 40%, rgba(34, 197, 94, 0.16), transparent 48%),
+                linear-gradient(135deg, #07111d, #020617);
+            color: #86efac;
+            box-shadow:
+                inset 0 0 18px rgba(34, 197, 94, 0.08),
+                0 0 12px rgba(34, 197, 94, 0.08);
+        }
+
+        .back::before {
+            content: "";
+            position: absolute;
+            inset: 7px;
+            border: 1px dashed rgba(34, 197, 94, 0.24);
+        }
+
+        .back::after {
+            content: "";
+            position: absolute;
+            inset: 0;
+            background: repeating-linear-gradient(
+                to bottom,
+                rgba(34, 197, 94, 0.055) 0,
+                rgba(34, 197, 94, 0.055) 1px,
+                transparent 2px,
+                transparent 6px
+            );
+        }
+
+        .sector-id {
+            position: relative;
+            z-index: 1;
+            font-size: clamp(8px, calc(var(--card-size) * 0.13), 15px);
+            letter-spacing: 0.07em;
+            text-shadow: 0 0 10px rgba(34, 197, 94, 0.55);
+        }
+
+        .front {
+            transform: rotateY(180deg);
+            background:
+                radial-gradient(circle at center, rgba(6, 182, 212, 0.18), transparent 56%),
+                linear-gradient(135deg, #06131c, #020617);
+            border-color: rgba(6, 182, 212, 0.55);
+            color: #e0fbff;
+            box-shadow:
+                inset 0 0 18px rgba(6, 182, 212, 0.08),
+                0 0 14px rgba(6, 182, 212, 0.1);
+        }
+
+        .lang {
+            font-size: clamp(10px, calc(var(--card-size) * 0.2), 22px);
+            line-height: 1;
+            font-weight: 700;
+            letter-spacing: -0.06em;
+            text-align: center;
+            text-shadow: 0 0 12px rgba(6, 182, 212, 0.36);
+            padding: 4px;
+            max-width: 100%;
+            word-break: keep-all;
+        }
+
+        .chip {
+            position: absolute;
+            left: 6px;
+            top: 6px;
+            width: clamp(6px, calc(var(--card-size) * 0.08), 10px);
+            height: clamp(6px, calc(var(--card-size) * 0.08), 10px);
+            border-radius: 50%;
+            background: var(--cyan);
+            box-shadow: 0 0 10px rgba(6, 182, 212, 0.8);
+        }
+
+        .card.is-fixed .front {
+            border-color: rgba(34, 197, 94, 0.95);
+            background:
+                radial-gradient(circle at center, rgba(34, 197, 94, 0.28), transparent 58%),
+                linear-gradient(135deg, #052014, #020617);
+            box-shadow:
+                inset 0 0 22px rgba(34, 197, 94, 0.14),
+                0 0 22px rgba(34, 197, 94, 0.24);
+        }
+
+        .card.is-wrong {
+            animation: wrongShake 0.28s steps(2, end);
+        }
+
+        .card.is-wrong .face {
+            border-color: rgba(251, 113, 133, 0.9);
+            box-shadow: 0 0 20px rgba(251, 113, 133, 0.26);
+        }
+
+        .bottom-strip {
+            height: clamp(24px, 4.5vh, 34px);
+            border: 1px solid rgba(6, 182, 212, 0.28);
+            background: rgba(2, 6, 23, 0.72);
+            padding: 6px 9px;
+            color: #a7f3d0;
+            font-size: clamp(8px, 1vw, 10px);
+            letter-spacing: 0.09em;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+            overflow: hidden;
+            white-space: nowrap;
+        }
+
+        .bottom-strip span {
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .toast {
+            position: fixed;
+            left: 50%;
+            top: 50%;
+            z-index: 30;
+            transform: translate(-50%, -50%) scale(0.96);
+            width: min(480px, calc(100vw - 28px));
+            border: 1px solid rgba(34, 197, 94, 0.72);
+            background: rgba(2, 6, 23, 0.9);
+            box-shadow:
+                0 0 42px rgba(34, 197, 94, 0.22),
+                inset 0 0 26px rgba(6, 182, 212, 0.05);
+            padding: 18px;
+            text-align: center;
+            backdrop-filter: blur(10px);
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.22s ease, transform 0.22s ease;
+        }
+
+        .toast.active {
+            opacity: 1;
+            transform: translate(-50%, -50%) scale(1);
+        }
+
+        .toast-title {
+            color: #fff;
+            font-size: clamp(22px, 4vw, 42px);
+            line-height: 0.95;
+            letter-spacing: -0.08em;
+            text-transform: uppercase;
+            margin-bottom: 8px;
+        }
+
+        .toast-text {
+            color: #bbf7d0;
+            font-size: 12px;
+            line-height: 1.5;
+        }
+
+        .danger-overlay {
+            position: fixed;
+            inset: 0;
+            z-index: 35;
+            display: none;
+            place-items: center;
+            background: #0000aa;
+            color: #fff;
+            padding: 18px;
+        }
+
+        .danger-overlay.active {
+            display: grid;
+        }
+
+        .danger-box {
+            width: min(720px, 100%);
+        }
+
+        .danger-title {
+            display: inline-block;
+            background: #c0c0c0;
+            color: #0000aa;
+            padding: 3px 10px;
+            margin-bottom: 18px;
+            font-weight: 700;
+        }
+
+        .danger-box h2 {
+            font-size: clamp(26px, 5vw, 54px);
+            line-height: 1;
+            font-weight: 400;
+            margin-bottom: 14px;
+        }
+
+        .danger-box p {
+            font-size: clamp(12px, 2vw, 17px);
+            line-height: 1.5;
+            margin-bottom: 8px;
+        }
+
+        .danger-box .sys-button {
+            margin-top: 14px;
+            border-color: #fff;
+            color: #fff;
+        }
+
+        @keyframes wrongShake {
+            0% { transform: translate(0, 0); }
+            25% { transform: translate(-5px, 2px); }
+            50% { transform: translate(5px, -2px); }
+            75% { transform: translate(-3px, -1px); }
+            100% { transform: translate(0, 0); }
+        }
+
+        @keyframes beamSweep {
+            0% {
+                opacity: 0;
+                transform: translate(-70%, -50%) rotate(-10deg);
+            }
+            35% {
+                opacity: 1;
+            }
+            100% {
+                opacity: 0;
+                transform: translate(70%, -50%) rotate(-10deg);
+            }
+        }
+
+        @media (max-width: 560px), (max-height: 470px) {
+            .app {
+                padding: 5px;
+                gap: 5px;
+            }
+
+            .topbar {
+                height: 42px;
+            }
+
+            .eyebrow {
+                display: none;
+            }
+
+            .title {
+                font-size: clamp(17px, 6vw, 26px);
+            }
+
+            .sys-button {
+                padding: 6px 7px;
+                font-size: 8px;
+            }
+
+            .board-panel {
+                padding: 5px;
+                gap: 5px;
+            }
+
+            .board-header {
+                padding-bottom: 4px;
+            }
+
+            .board-title {
+                font-size: clamp(14px, 5vw, 22px);
+            }
+
+            .board-status {
+                min-width: 102px;
+                font-size: 7px;
+            }
+
+            .dashboard-row {
+                min-height: 28px;
+                max-height: 34px;
+                gap: 4px;
+            }
+
+            .meter {
+                padding: 4px;
+            }
+
+            .meter-top {
+                font-size: 7px;
+                margin-bottom: 3px;
+            }
+
+            .meter-shell {
+                height: 5px;
+            }
+
+            .bottom-strip {
+                height: 24px;
+                font-size: 7px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <main class="app">
+        <header class="topbar">
+            <div>
+                <div class="eyebrow">RAM SECTOR DEFRAG · ADAPTIVE IFRAME MODE</div>
+                <h1 class="title">RAM Sector DEFRAG</h1>
+            </div>
+
+            <button class="sys-button" id="restart-button" type="button">[ RESTART ]</button>
+        </header>
+
+        <section class="main">
+            <section class="board-panel">
+                <div class="board-header">
+                    <h2 class="board-title">Memory Sector Grid</h2>
+                    <div class="board-status" id="board-status">
+                        [ READY ]<br>
+                        SELECT TWO
+                    </div>
+                </div>
+
+                <div class="grid-wrap" id="grid-wrap">
+                    <div class="defrag-beam" id="defrag-beam"></div>
+                    <div class="memory-grid" id="memory-grid"></div>
+                </div>
+
+                <div class="dashboard-row">
+                    <div class="meter">
+                        <div class="meter-top">
+                            <span>TEMP</span>
+                            <span class="meter-value" id="temperature-value">30°C</span>
+                        </div>
+                        <div class="meter-shell">
+                            <div class="meter-fill" id="temperature-bar"></div>
+                        </div>
+                    </div>
+
+                    <div class="meter">
+                        <div class="meter-top">
+                            <span>LEAK</span>
+                            <span class="meter-value" id="leak-value">0%</span>
+                        </div>
+                        <div class="meter-shell">
+                            <div class="meter-fill" id="leak-bar"></div>
+                        </div>
+                    </div>
+
+                    <div class="meter">
+                        <div class="meter-top">
+                            <span>DEFRAG</span>
+                            <span class="meter-value" id="pair-value">0 / 8</span>
+                        </div>
+                        <div class="meter-shell">
+                            <div class="meter-fill" id="pair-bar"></div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+        </section>
+
+        <footer class="bottom-strip">
+            <span id="bottom-message">STATUS: WAITING_FOR_INPUT</span>
+            <span>NO_SCROLL</span>
+        </footer>
+    </main>
+
+    <section class="toast" id="toast">
+        <h2 class="toast-title" id="toast-title">SYSTEM CLEAR</h2>
+        <p class="toast-text" id="toast-text">All memory sectors have been defragged.</p>
+    </section>
+
+    <section class="danger-overlay" id="danger-overlay">
+        <div class="danger-box">
+            <div class="danger-title">RAM DEFRAG</div>
+            <h2>SYSTEM<br>UNSTABLE</h2>
+            <p id="danger-reason">Reason: Memory leak overflow.</p>
+            <p>[ PRESS RESTART TO RECOVER THE SYSTEM ]</p>
+            <button class="sys-button" id="danger-restart-button" type="button">[ RESTART SYSTEM ]</button>
+        </div>
+    </section>
+
+    <script>
+        const CARD_TERMS = [
+            "Java",
+            "Python",
+            "HTML",
+            "CSS",
+            "JS",
+            "SQL",
+            "C",
+            "C++"
+        ];
+
+        const START_TEMPERATURE = 30;
+        const MAX_TEMPERATURE = 120;
+        const WRONG_HEAT = 4;
+        const GAME_DURATION = 170000;
+
+        const gridWrap = document.getElementById("grid-wrap");
+        const memoryGrid = document.getElementById("memory-grid");
+        const boardStatus = document.getElementById("board-status");
+        const bottomMessage = document.getElementById("bottom-message");
+        const restartButton = document.getElementById("restart-button");
+        const dangerRestartButton = document.getElementById("danger-restart-button");
+        const defragBeam = document.getElementById("defrag-beam");
+        const toast = document.getElementById("toast");
+        const toastTitle = document.getElementById("toast-title");
+        const toastText = document.getElementById("toast-text");
+        const dangerOverlay = document.getElementById("danger-overlay");
+        const dangerReason = document.getElementById("danger-reason");
+
+        const temperatureValue = document.getElementById("temperature-value");
+        const temperatureBar = document.getElementById("temperature-bar");
+        const leakValue = document.getElementById("leak-value");
+        const leakBar = document.getElementById("leak-bar");
+        const pairValue = document.getElementById("pair-value");
+        const pairBar = document.getElementById("pair-bar");
+
+        let deck = [];
+        let selected = [];
+        let matchedPairs = 0;
+        let temperature = START_TEMPERATURE;
+        let leakRate = 0;
+        let startedAt = 0;
+        let timerId = null;
+        let locked = false;
+        let ended = false;
+        let audioContext = null;
+        let resizeFrame = null;
+
+        function updateGridSize() {
+            cancelAnimationFrame(resizeFrame);
+
+            resizeFrame = requestAnimationFrame(() => {
+                const rect = gridWrap.getBoundingClientRect();
+                const safeWidth = Math.max(0, rect.width - 4);
+                const safeHeight = Math.max(0, rect.height - 4);
+
+                const gap = Math.max(3, Math.min(10, Math.floor(Math.min(safeWidth, safeHeight) * 0.018)));
+                const cell = Math.max(24, Math.floor(Math.min(
+                    (safeWidth - gap * 3) / 4,
+                    (safeHeight - gap * 3) / 4
+                )));
+
+                document.documentElement.style.setProperty("--grid-gap", `${gap}px`);
+                document.documentElement.style.setProperty("--card-size", `${cell}px`);
+            });
+        }
+
+        function createAudioContext() {
+            if (!audioContext) {
+                audioContext = new (window.AudioContext || window.webkitAudioContext)();
+            }
+
+            if (audioContext.state === "suspended") {
+                audioContext.resume();
+            }
+        }
+
+        function tone(type) {
+            createAudioContext();
+
+            const osc = audioContext.createOscillator();
+            const gain = audioContext.createGain();
+
+            osc.connect(gain);
+            gain.connect(audioContext.destination);
+
+            if (type === "open") {
+                osc.type = "square";
+                osc.frequency.setValueAtTime(260, audioContext.currentTime);
+                osc.frequency.exponentialRampToValueAtTime(420, audioContext.currentTime + 0.06);
+                gain.gain.setValueAtTime(0.0001, audioContext.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.04, audioContext.currentTime + 0.01);
+                gain.gain.exponentialRampToValueAtTime(0.0001, audioContext.currentTime + 0.08);
+                osc.start();
+                osc.stop(audioContext.currentTime + 0.09);
+                return;
+            }
+
+            if (type === "match") {
+                osc.type = "sine";
+                osc.frequency.setValueAtTime(540, audioContext.currentTime);
+                osc.frequency.exponentialRampToValueAtTime(980, audioContext.currentTime + 0.14);
+                gain.gain.setValueAtTime(0.0001, audioContext.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.08, audioContext.currentTime + 0.02);
+                gain.gain.exponentialRampToValueAtTime(0.0001, audioContext.currentTime + 0.18);
+                osc.start();
+                osc.stop(audioContext.currentTime + 0.2);
+                return;
+            }
+
+            if (type === "wrong") {
+                osc.type = "sawtooth";
+                osc.frequency.setValueAtTime(180, audioContext.currentTime);
+                osc.frequency.linearRampToValueAtTime(95, audioContext.currentTime + 0.14);
+                gain.gain.setValueAtTime(0.0001, audioContext.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.07, audioContext.currentTime + 0.01);
+                gain.gain.exponentialRampToValueAtTime(0.0001, audioContext.currentTime + 0.17);
+                osc.start();
+                osc.stop(audioContext.currentTime + 0.18);
+            }
+        }
+
+        function shuffle(items) {
+            const arr = [...items];
+
+            for (let i = arr.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [arr[i], arr[j]] = [arr[j], arr[i]];
+            }
+
+            return arr;
+        }
+
+        function sectorId() {
+            return "0x" + Math.floor(Math.random() * 0xffff).toString(16).toUpperCase().padStart(4, "0");
+        }
+
+        function createDeck() {
+            return shuffle(
+                CARD_TERMS.flatMap((term) => [
+                    { term, id: `${term}-A`, sector: sectorId(), fixed: false },
+                    { term, id: `${term}-B`, sector: sectorId(), fixed: false }
+                ])
+            );
+        }
+
+        function renderCards() {
+            memoryGrid.innerHTML = "";
+
+            deck.forEach((card, index) => {
+                const button = document.createElement("button");
+                button.className = "card";
+                button.type = "button";
+                button.dataset.index = String(index);
+                button.setAttribute("aria-label", `RAM sector ${card.sector}`);
+
+                button.innerHTML = `
+                    <div class="card-inner">
+                        <div class="face back">
+                            <span class="sector-id">${card.sector}</span>
+                        </div>
+                        <div class="face front">
+                            <span class="chip"></span>
+                            <span class="lang">${card.term}</span>
+                        </div>
+                    </div>
+                `;
+
+                button.addEventListener("click", () => selectCard(index));
+                memoryGrid.appendChild(button);
+            });
+
+            updateGridSize();
+        }
+
+        function cardEl(index) {
+            return memoryGrid.querySelector(`.card[data-index="${index}"]`);
+        }
+
+        function updateMeters() {
+            const tempPercent = ((temperature - START_TEMPERATURE) / (MAX_TEMPERATURE - START_TEMPERATURE)) * 100;
+            const pairPercent = (matchedPairs / CARD_TERMS.length) * 100;
+
+            temperatureValue.textContent = `${temperature}°C`;
+            temperatureBar.style.width = `${Math.max(0, Math.min(100, tempPercent))}%`;
+            temperatureBar.classList.toggle("danger", temperature >= 92);
+
+            leakValue.textContent = `${Math.floor(leakRate)}%`;
+            leakBar.style.width = `${leakRate}%`;
+            leakBar.classList.toggle("danger", leakRate >= 75);
+
+            pairValue.textContent = `${matchedPairs} / ${CARD_TERMS.length}`;
+            pairBar.style.width = `${pairPercent}%`;
+        }
+
+        function startTimer() {
+            clearInterval(timerId);
+            startedAt = performance.now();
+
+            timerId = setInterval(() => {
+                if (ended) return;
+
+                const elapsed = performance.now() - startedAt;
+                leakRate = Math.min(100, (elapsed / GAME_DURATION) * 100);
+                updateMeters();
+
+                if (leakRate >= 100) {
+                    endGame("MEMORY_LEAK_RATE reached 100%.");
+                }
+            }, 120);
+        }
+
+        function selectCard(index) {
+            if (locked || ended) return;
+
+            const data = deck[index];
+            const el = cardEl(index);
+
+            if (!el || data.fixed || el.classList.contains("is-open")) return;
+
+            tone("open");
+            el.classList.add("is-open");
+
+            selected.push({ index, data, el });
+
+            boardStatus.innerHTML = selected.length === 1
+                ? "[ SELECTED ]<br>CHOOSE ONE"
+                : "[ CHECKING ]<br>ANALYZING";
+
+            bottomMessage.textContent = `STATUS: SELECTED_${data.term}`;
+
+            if (selected.length === 2) {
+                locked = true;
+                setTimeout(checkPair, 260);
+            }
+        }
+
+        function checkPair() {
+            const [a, b] = selected;
+
+            if (a.data.term === b.data.term) {
+                markMatch(a, b);
+            } else {
+                markWrong(a, b);
+            }
+        }
+
+        function triggerBeam() {
+            defragBeam.classList.remove("active");
+            void defragBeam.offsetWidth;
+            defragBeam.classList.add("active");
+        }
+
+        function markMatch(a, b) {
+            a.data.fixed = true;
+            b.data.fixed = true;
+
+            a.el.classList.add("is-fixed");
+            b.el.classList.add("is-fixed");
+            a.el.disabled = true;
+            b.el.disabled = true;
+
+            selected = [];
+            matchedPairs++;
+            locked = false;
+
+            tone("match");
+            triggerBeam();
+            updateMeters();
+
+            boardStatus.innerHTML = "[ DEFRAGGED ]<br>PAIR FIXED";
+            bottomMessage.textContent = `STATUS: ${a.data.term}_PAIR_FIXED`;
+
+            if (matchedPairs >= CARD_TERMS.length) {
+                completeGame();
+            }
+        }
+
+        function markWrong(a, b) {
+            a.el.classList.add("is-wrong");
+            b.el.classList.add("is-wrong");
+
+            temperature += WRONG_HEAT;
+
+            tone("wrong");
+            updateMeters();
+
+            boardStatus.innerHTML = "[ MISMATCH ]<br>ROLLBACK";
+            bottomMessage.textContent = `STATUS: ROLLBACK_${a.data.term}_${b.data.term}`;
+
+            if (temperature >= MAX_TEMPERATURE) {
+                endGame("SYSTEM_TEMPERATURE reached 120°C.");
+                return;
+            }
+
+            setTimeout(() => {
+                a.el.classList.remove("is-open", "is-wrong");
+                b.el.classList.remove("is-open", "is-wrong");
+
+                selected = [];
+                locked = false;
+
+                boardStatus.innerHTML = "[ READY ]<br>SELECT TWO";
+                bottomMessage.textContent = "STATUS: WAITING_FOR_INPUT";
+            }, 620);
+        }
+
+        function showToast(title, text) {
+            toastTitle.textContent = title;
+            toastText.textContent = text;
+            toast.classList.add("active");
+
+            setTimeout(() => {
+                toast.classList.remove("active");
+            }, 1800);
+        }
+
+        function completeGame() {
+            ended = true;
+            locked = true;
+            clearInterval(timerId);
+            showToast("SYSTEM CLEAR", "모든 RAM 섹터가 정리되었습니다. 3D 룸의 EXIT 버튼으로 돌아갈 수 있습니다.");
+            boardStatus.innerHTML = "[ COMPLETE ]<br>RAM CLEAR";
+            bottomMessage.textContent = "STATUS: SYSTEM_OPTIMIZATION_COMPLETE";
+        }
+
+        function endGame(reason) {
+            ended = true;
+            locked = true;
+            clearInterval(timerId);
+            dangerReason.textContent = `Reason: ${reason}`;
+            dangerOverlay.classList.add("active");
+        }
+
+        function resetGame() {
+            deck = createDeck();
+            selected = [];
+            matchedPairs = 0;
+            temperature = START_TEMPERATURE;
+            leakRate = 0;
+            locked = false;
+            ended = false;
+
+            dangerOverlay.classList.remove("active");
+            toast.classList.remove("active");
+
+            renderCards();
+            updateMeters();
+
+            boardStatus.innerHTML = "[ READY ]<br>SELECT TWO";
+            bottomMessage.textContent = "STATUS: WAITING_FOR_INPUT";
+            startTimer();
+
+            setTimeout(updateGridSize, 60);
+        }
+
+        restartButton.addEventListener("click", resetGame);
+        dangerRestartButton.addEventListener("click", resetGame);
+
+        window.addEventListener("resize", updateGridSize);
+
+        if ("ResizeObserver" in window) {
+            const observer = new ResizeObserver(updateGridSize);
+            observer.observe(gridWrap);
+            observer.observe(document.body);
+        }
+
+        resetGame();
+    </script>
+</body>
+</html>

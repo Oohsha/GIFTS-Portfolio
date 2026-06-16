@@ -1,0 +1,20 @@
+1) neon-revenant 폴더를 기존 포트폴리오의 projects 폴더 안에 넣기
+
+projects/
+└─ neon-revenant/
+   ├─ index.html
+   ├─ style.css
+   ├─ app.js
+   └─ README.md
+
+2) 기존 포트폴리오 app.js의 myProjects 배열에 추가
+
+{
+    title: "NEON_REVENANT",
+    desc: "Phaser.js와 코드 생성 픽셀 스프라이트로 구현한 사이버 액션 게임. 공격, 패링, 대시, 스킬, 적 AI, 보스전, 노드맵, 저장 시스템을 포함합니다.",
+    link: "./projects/neon-revenant/index.html"
+}
+
+3) loaderMessages에 추가
+
+"NEON_REVENANT": "Booting Neon Revenant..."

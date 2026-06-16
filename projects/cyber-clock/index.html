@@ -1,0 +1,865 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Global Cyber-Warfare Matrix Clock</title>
+    <style>
+        :root {
+            --bg: #05070a;
+            --panel: rgba(10, 14, 20, 0.86);
+            --red: #ff2d2d;
+            --orange: #ff7a18;
+            --yellow: #facc15;
+            --text: #f8fbff;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        html,
+        body {
+            width: 100%;
+            min-height: 100%;
+            background: var(--bg);
+            color: var(--text);
+            font-family: "Courier New", Consolas, monospace;
+            overflow-x: hidden;
+        }
+
+        body {
+            min-height: 100vh;
+            background:
+                radial-gradient(circle at 16% 20%, rgba(255, 45, 45, 0.16), transparent 30%),
+                radial-gradient(circle at 84% 68%, rgba(255, 122, 24, 0.16), transparent 30%),
+                linear-gradient(135deg, #05070a 0%, #0a0d12 45%, #05070a 100%);
+        }
+
+        body::before {
+            content: "";
+            position: fixed;
+            inset: 0;
+            z-index: 0;
+            pointer-events: none;
+            opacity: 0.08;
+            background-image:
+                linear-gradient(rgba(255, 45, 45, 0.32) 1px, transparent 1px),
+                linear-gradient(90deg, rgba(255, 122, 24, 0.22) 1px, transparent 1px);
+            background-size: 40px 40px;
+        }
+
+        body::after {
+            content: "";
+            position: fixed;
+            inset: 0;
+            z-index: 2;
+            pointer-events: none;
+            opacity: 0.12;
+            mix-blend-mode: screen;
+            background: repeating-linear-gradient(
+                to bottom,
+                rgba(255, 255, 255, 0.045) 0px,
+                rgba(255, 255, 255, 0.045) 1px,
+                transparent 2px,
+                transparent 6px
+            );
+        }
+
+        .app {
+            position: relative;
+            z-index: 3;
+            min-height: 100vh;
+            padding: 24px;
+            display: flex;
+            flex-direction: column;
+            gap: 18px;
+        }
+
+        .topbar {
+            border: 1px solid rgba(255, 45, 45, 0.42);
+            background:
+                linear-gradient(135deg, rgba(255, 45, 45, 0.12), rgba(255, 122, 24, 0.06)),
+                rgba(3, 5, 9, 0.88);
+            box-shadow:
+                0 0 34px rgba(255, 45, 45, 0.16),
+                inset 0 0 24px rgba(255, 122, 24, 0.06);
+            backdrop-filter: blur(14px);
+            padding: 18px 20px;
+            display: grid;
+            grid-template-columns: minmax(0, 1fr) auto;
+            gap: 18px;
+        }
+
+        .kicker {
+            display: inline-flex;
+            gap: 8px;
+            align-items: center;
+            color: var(--orange);
+            font-size: 12px;
+            letter-spacing: 0.18em;
+            text-transform: uppercase;
+            margin-bottom: 10px;
+        }
+
+        .kicker::before {
+            content: "";
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background: var(--red);
+            box-shadow: 0 0 16px var(--red);
+            animation: pulse 0.8s infinite;
+        }
+
+        .title {
+            color: #fff;
+            font-size: clamp(30px, 5vw, 64px);
+            line-height: 0.92;
+            letter-spacing: -0.09em;
+            text-transform: uppercase;
+            text-shadow:
+                0 0 16px rgba(255, 45, 45, 0.36),
+                0 0 36px rgba(255, 122, 24, 0.12);
+        }
+
+        .subtitle {
+            margin-top: 12px;
+            color: #fed7aa;
+            font-size: 13px;
+            line-height: 1.7;
+            max-width: 880px;
+        }
+
+        .top-actions {
+            display: flex;
+            align-items: flex-start;
+            gap: 10px;
+            flex-wrap: wrap;
+            justify-content: flex-end;
+        }
+
+        .nav-link,
+        .control-button {
+            border: 1px solid rgba(255, 122, 24, 0.52);
+            background: rgba(3, 5, 9, 0.78);
+            color: #ffedd5;
+            text-decoration: none;
+            font-family: inherit;
+            font-size: 12px;
+            letter-spacing: 0.12em;
+            padding: 11px 13px;
+            cursor: pointer;
+            text-transform: uppercase;
+            transition: 0.18s ease;
+        }
+
+        .nav-link:hover,
+        .control-button:hover {
+            transform: translateY(-2px);
+            border-color: rgba(255, 45, 45, 0.85);
+            box-shadow: 0 0 24px rgba(255, 45, 45, 0.16);
+        }
+
+        .cards-grid {
+            display: grid;
+            grid-template-columns: repeat(4, minmax(0, 1fr));
+            gap: 16px;
+        }
+
+        .city-card {
+            position: relative;
+            overflow: hidden;
+            min-height: 330px;
+            border: 1px solid rgba(255, 45, 45, 0.38);
+            background:
+                radial-gradient(circle at 80% 20%, rgba(255, 122, 24, 0.12), transparent 34%),
+                linear-gradient(135deg, rgba(3, 5, 9, 0.9), rgba(16, 20, 28, 0.78));
+            box-shadow:
+                0 0 28px rgba(255, 45, 45, 0.12),
+                inset 0 0 26px rgba(255, 122, 24, 0.04);
+            padding: 16px;
+            cursor: crosshair;
+            transition: 0.18s ease;
+        }
+
+        .city-card:hover {
+            transform: translateY(-4px);
+            border-color: rgba(255, 122, 24, 0.92);
+            box-shadow:
+                0 0 36px rgba(255, 45, 45, 0.18),
+                0 0 60px rgba(255, 122, 24, 0.08);
+        }
+
+        .city-card::before {
+            content: "";
+            position: absolute;
+            inset: 0;
+            pointer-events: none;
+            background:
+                linear-gradient(90deg, rgba(255, 45, 45, 0.035) 1px, transparent 1px),
+                linear-gradient(rgba(255, 122, 24, 0.028) 1px, transparent 1px);
+            background-size: 18px 18px;
+        }
+
+        .city-card::after {
+            content: "";
+            position: absolute;
+            left: -40%;
+            top: 0;
+            width: 34%;
+            height: 100%;
+            pointer-events: none;
+            background: linear-gradient(90deg, transparent, rgba(255, 122, 24, 0.1), transparent);
+            transform: skewX(-18deg);
+            animation: sweep 4s linear infinite;
+        }
+
+        .city-header {
+            position: relative;
+            z-index: 2;
+            display: flex;
+            justify-content: space-between;
+            gap: 12px;
+            align-items: start;
+            margin-bottom: 18px;
+        }
+
+        .city-name {
+            color: #ffffff;
+            font-size: 24px;
+            line-height: 0.95;
+            letter-spacing: -0.06em;
+            text-transform: uppercase;
+        }
+
+        .city-code {
+            color: var(--orange);
+            font-size: 11px;
+            letter-spacing: 0.14em;
+            text-align: right;
+        }
+
+        .time-display {
+            position: relative;
+            z-index: 2;
+            color: #fff7ed;
+            font-size: clamp(28px, 3.1vw, 48px);
+            line-height: 0.98;
+            letter-spacing: -0.08em;
+            text-shadow:
+                0 0 16px rgba(255, 45, 45, 0.34),
+                0 0 28px rgba(255, 122, 24, 0.18);
+            margin-bottom: 8px;
+        }
+
+        .ms-display {
+            position: relative;
+            z-index: 2;
+            color: var(--red);
+            font-size: clamp(28px, 4vw, 62px);
+            letter-spacing: -0.09em;
+            line-height: 1;
+            text-shadow: 0 0 18px rgba(255, 45, 45, 0.42);
+        }
+
+        .date-display {
+            position: relative;
+            z-index: 2;
+            margin-top: 8px;
+            color: #fed7aa;
+            font-size: 12px;
+            letter-spacing: 0.08em;
+        }
+
+        .radar {
+            position: absolute;
+            right: 16px;
+            bottom: 16px;
+            width: 116px;
+            height: 116px;
+            border-radius: 50%;
+            border: 1px solid rgba(255, 122, 24, 0.54);
+            background:
+                radial-gradient(circle at center, rgba(255, 45, 45, 0.18), transparent 4%),
+                radial-gradient(circle at center, transparent 0 30%, rgba(255, 122, 24, 0.12) 31% 32%, transparent 33% 58%, rgba(255, 45, 45, 0.12) 59% 60%, transparent 61%),
+                rgba(3, 5, 9, 0.58);
+            box-shadow:
+                inset 0 0 28px rgba(255, 122, 24, 0.08),
+                0 0 24px rgba(255, 45, 45, 0.14);
+        }
+
+        .radar::before {
+            content: "";
+            position: absolute;
+            left: 50%;
+            top: 50%;
+            width: 50%;
+            height: 2px;
+            transform-origin: left center;
+            background: linear-gradient(90deg, var(--yellow), transparent);
+            animation: radarSpin 1.25s linear infinite;
+            box-shadow: 0 0 12px rgba(250, 204, 21, 0.7);
+        }
+
+        .radar::after {
+            content: "";
+            position: absolute;
+            inset: 24px;
+            border: 1px dashed rgba(255, 45, 45, 0.35);
+            border-radius: 50%;
+            animation: radarPulse 1.8s ease-in-out infinite;
+        }
+
+        .card-footer {
+            position: absolute;
+            left: 16px;
+            right: 150px;
+            bottom: 18px;
+            z-index: 2;
+            color: rgba(254, 215, 170, 0.84);
+            font-size: 10px;
+            line-height: 1.55;
+            letter-spacing: 0.08em;
+        }
+
+        .terminal-stream {
+            height: 240px;
+            overflow: hidden;
+            border: 1px solid rgba(255, 122, 24, 0.38);
+            background:
+                linear-gradient(135deg, rgba(3, 5, 9, 0.92), rgba(12, 14, 18, 0.8)),
+                repeating-linear-gradient(
+                    to bottom,
+                    rgba(255, 45, 45, 0.035) 0,
+                    rgba(255, 45, 45, 0.035) 1px,
+                    transparent 2px,
+                    transparent 8px
+                );
+            box-shadow:
+                0 0 28px rgba(255, 45, 45, 0.12),
+                inset 0 0 24px rgba(255, 122, 24, 0.04);
+            padding: 14px;
+            margin-top: 18px;
+            position: relative;
+        }
+
+        .stream-title {
+            color: #fff;
+            font-size: 12px;
+            letter-spacing: 0.16em;
+            margin-bottom: 10px;
+            text-transform: uppercase;
+        }
+
+        .stream-lines {
+            height: calc(100% - 24px);
+            overflow: hidden;
+            color: #fdba74;
+            font-size: 12px;
+            line-height: 1.55;
+            white-space: pre-wrap;
+        }
+
+        .focus-overlay {
+            position: fixed;
+            inset: 0;
+            z-index: 60;
+            display: none;
+            place-items: center;
+            padding: 24px;
+            background:
+                radial-gradient(circle at center, rgba(255, 45, 45, 0.18), transparent 44%),
+                rgba(0, 0, 0, 0.72);
+            backdrop-filter: blur(7px);
+        }
+
+        .focus-overlay.active {
+            display: grid;
+        }
+
+        .focus-box {
+            width: min(980px, 100%);
+            border: 1px solid rgba(255, 45, 45, 0.7);
+            background:
+                linear-gradient(135deg, rgba(3, 5, 9, 0.96), rgba(18, 12, 12, 0.92));
+            box-shadow:
+                0 0 60px rgba(255, 45, 45, 0.24),
+                inset 0 0 36px rgba(255, 122, 24, 0.08);
+            padding: 28px;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .focus-city {
+            color: var(--orange);
+            font-size: 13px;
+            letter-spacing: 0.2em;
+            text-transform: uppercase;
+            margin-bottom: 12px;
+        }
+
+        .focus-time {
+            color: #ffffff;
+            font-size: clamp(46px, 8vw, 112px);
+            letter-spacing: -0.1em;
+            line-height: 0.9;
+            text-shadow:
+                0 0 18px rgba(255, 45, 45, 0.45),
+                0 0 44px rgba(255, 122, 24, 0.18);
+        }
+
+        .focus-ms {
+            color: var(--red);
+            font-size: clamp(36px, 7vw, 86px);
+            letter-spacing: -0.08em;
+            margin-bottom: 20px;
+        }
+
+        .ascii-output {
+            min-height: 190px;
+            border: 1px solid rgba(255, 122, 24, 0.38);
+            background: rgba(0, 0, 0, 0.34);
+            padding: 16px;
+            color: #fed7aa;
+            font-size: 13px;
+            line-height: 1.55;
+            white-space: pre-wrap;
+            text-shadow: 0 0 10px rgba(255, 122, 24, 0.16);
+        }
+
+        .close-focus {
+            position: absolute;
+            right: 18px;
+            top: 18px;
+            z-index: 3;
+            border: 1px solid rgba(255, 45, 45, 0.72);
+            background: rgba(3, 5, 9, 0.82);
+            color: #fff;
+            font-family: inherit;
+            padding: 10px 13px;
+            cursor: pointer;
+        }
+
+        .close-focus:hover {
+            background: rgba(255, 45, 45, 0.16);
+        }
+
+        @keyframes pulse {
+            0%, 100% {
+                opacity: 0.45;
+                transform: scale(0.84);
+            }
+
+            50% {
+                opacity: 1;
+                transform: scale(1.14);
+            }
+        }
+
+        @keyframes sweep {
+            from {
+                transform: translateX(0) skewX(-18deg);
+            }
+
+            to {
+                transform: translateX(430%) skewX(-18deg);
+            }
+        }
+
+        @keyframes radarSpin {
+            from {
+                transform: rotate(0deg);
+            }
+
+            to {
+                transform: rotate(360deg);
+            }
+        }
+
+        @keyframes radarPulse {
+            0%, 100% {
+                opacity: 0.3;
+                transform: scale(0.94);
+            }
+
+            50% {
+                opacity: 1;
+                transform: scale(1.12);
+            }
+        }
+
+        @media (max-width: 1180px) {
+            .cards-grid {
+                grid-template-columns: repeat(2, minmax(0, 1fr));
+            }
+        }
+
+        @media (max-width: 720px) {
+            .app {
+                padding: 14px;
+            }
+
+            .topbar {
+                grid-template-columns: 1fr;
+                padding: 15px;
+            }
+
+            .top-actions {
+                justify-content: flex-start;
+            }
+
+            .cards-grid {
+                grid-template-columns: 1fr;
+            }
+
+            .city-card {
+                min-height: 300px;
+            }
+
+            .radar {
+                width: 92px;
+                height: 92px;
+            }
+
+            .card-footer {
+                right: 120px;
+            }
+
+            .terminal-stream {
+                height: 260px;
+            }
+
+            .focus-box {
+                padding: 20px;
+            }
+
+            .close-focus {
+                position: relative;
+                right: auto;
+                top: auto;
+                margin-bottom: 16px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <main class="app">
+        <header class="topbar">
+            <div>
+                <div class="kicker">Global Cyber-Warfare Matrix Clock</div>
+                <h1 class="title">Global<br>Matrix Clock</h1>
+                <p class="subtitle">
+                    서울, 뉴욕, 런던, 모스크바의 현재 시간을 밀리초 단위까지 추적하는 사이버 관제 시계입니다.
+                    도시 카드를 클릭하면 해당 지역의 위성 신호 동기화 연출이 실행됩니다.
+                </p>
+            </div>
+
+            <div class="top-actions">
+                <a href="../../index.html" class="nav-link">[ BACK PORTFOLIO ]</a>
+                <button class="control-button" id="sync-all-button" type="button">[ FORCE SYNC ]</button>
+            </div>
+        </header>
+
+        <section>
+            <section class="cards-grid" id="cards-grid"></section>
+
+            <section class="terminal-stream">
+                <div class="stream-title">[ GLOBAL_PACKET_TRAFFIC_STREAM ]</div>
+                <div class="stream-lines" id="stream-lines"></div>
+            </section>
+        </section>
+    </main>
+
+    <section class="focus-overlay" id="focus-overlay">
+        <div class="focus-box">
+            <button class="close-focus" id="close-focus" type="button">[ CLOSE SIGNAL ]</button>
+            <div class="focus-city" id="focus-city">SEOUL</div>
+            <div class="focus-time" id="focus-time">00:00:00</div>
+            <div class="focus-ms" id="focus-ms">.000</div>
+            <pre class="ascii-output" id="ascii-output"></pre>
+        </div>
+    </section>
+
+    <script>
+        const cities = [
+            {
+                id: "seoul",
+                label: "SEOUL",
+                code: "KR-SEL",
+                timezone: "Asia/Seoul",
+                node: "ORBITAL_NODE_01",
+                coords: "37.5665°N / 126.9780°E"
+            },
+            {
+                id: "new-york",
+                label: "NEW YORK",
+                code: "US-NYC",
+                timezone: "America/New_York",
+                node: "ATLANTIC_NODE_09",
+                coords: "40.7128°N / 74.0060°W"
+            },
+            {
+                id: "london",
+                label: "LONDON",
+                code: "GB-LDN",
+                timezone: "Europe/London",
+                node: "EUROPE_NODE_04",
+                coords: "51.5072°N / 0.1276°W"
+            },
+            {
+                id: "moscow",
+                label: "MOSCOW",
+                code: "RU-MOW",
+                timezone: "Europe/Moscow",
+                node: "EASTERN_NODE_77",
+                coords: "55.7558°N / 37.6173°E"
+            }
+        ];
+
+        const signalLines = [
+            "[ 현지 위성 신호 동기화 성공... ]",
+            "[ 가상 IP 백도어 가로채기 완료... ]",
+            "[ 레이더 주파수 편차 보정 중... ]",
+            "[ 패킷 흐름 분석 완료... ]",
+            "[ 방어 매트릭스 타임스탬프 재정렬... ]",
+            "[ 전역 서버 클럭 드리프트 안정화... ]"
+        ];
+
+        const asciiTemplate = [
+            "      /\\",
+            "     /  \\      CYBER ORBITAL LINK",
+            "    / /\\ \\     SIGNAL: LOCKED",
+            "   / ____ \\    CLOCK: SYNCED",
+            "  /_/    \\_\\   PACKET: INTERCEPTED",
+            "",
+            ">>> LOCAL NODE HANDSHAKE COMPLETE",
+            ">>> DEFENSE MATRIX ACCEPTED TARGET TIME",
+            ">>> STREAMING MILLISECOND CLOCK..."
+        ];
+
+        const cardsGrid = document.getElementById("cards-grid");
+        const streamLines = document.getElementById("stream-lines");
+        const focusOverlay = document.getElementById("focus-overlay");
+        const focusCity = document.getElementById("focus-city");
+        const focusTime = document.getElementById("focus-time");
+        const focusMs = document.getElementById("focus-ms");
+        const asciiOutput = document.getElementById("ascii-output");
+        const closeFocus = document.getElementById("close-focus");
+        const syncAllButton = document.getElementById("sync-all-button");
+
+        let focusedCity = null;
+        let typingTimer = null;
+        let streamTimer = null;
+        let streamBuffer = [];
+
+        function createCityCards() {
+            cities.forEach((city) => {
+                const card = document.createElement("article");
+                card.className = "city-card";
+                card.dataset.city = city.id;
+
+                card.innerHTML = `
+                    <div class="city-header">
+                        <div>
+                            <h2 class="city-name">${city.label}</h2>
+                            <div class="date-display" data-role="date">0000-00-00</div>
+                        </div>
+                        <div class="city-code">
+                            [ ${city.code} ]<br>
+                            ${city.node}
+                        </div>
+                    </div>
+
+                    <div class="time-display" data-role="time">00:00:00</div>
+                    <div class="ms-display" data-role="ms">.000</div>
+
+                    <div class="card-footer">
+                        COORDS: ${city.coords}<br>
+                        STATUS: LIVE RADAR SCAN<br>
+                        CLICK: SIGNAL SYNC
+                    </div>
+
+                    <div class="radar" aria-hidden="true"></div>
+                `;
+
+                card.addEventListener("click", () => openFocus(city));
+
+                cardsGrid.appendChild(card);
+            });
+        }
+
+        function getZonedParts(city) {
+            const now = new Date();
+
+            const timeParts = new Intl.DateTimeFormat("en-GB", {
+                timeZone: city.timezone,
+                hour: "2-digit",
+                minute: "2-digit",
+                second: "2-digit",
+                hour12: false
+            }).formatToParts(now);
+
+            const dateText = new Intl.DateTimeFormat("en-CA", {
+                timeZone: city.timezone,
+                year: "numeric",
+                month: "2-digit",
+                day: "2-digit"
+            }).format(now);
+
+            const hour = timeParts.find((part) => part.type === "hour")?.value || "00";
+            const minute = timeParts.find((part) => part.type === "minute")?.value || "00";
+            const second = timeParts.find((part) => part.type === "second")?.value || "00";
+            const ms = String(now.getMilliseconds()).padStart(3, "0");
+
+            return {
+                time: `${hour}:${minute}:${second}`,
+                ms: `.${ms}`,
+                date: dateText
+            };
+        }
+
+        function updateClocks() {
+            cities.forEach((city) => {
+                const card = cardsGrid.querySelector(`[data-city="${city.id}"]`);
+
+                if (!card) return;
+
+                const parts = getZonedParts(city);
+
+                card.querySelector('[data-role="time"]').textContent = parts.time;
+                card.querySelector('[data-role="ms"]').textContent = parts.ms;
+                card.querySelector('[data-role="date"]').textContent = parts.date;
+            });
+
+            if (focusedCity) {
+                const parts = getZonedParts(focusedCity);
+
+                focusTime.textContent = parts.time;
+                focusMs.textContent = parts.ms;
+            }
+
+            requestAnimationFrame(updateClocks);
+        }
+
+        function buildSignalText(city) {
+            const randomLines = [...signalLines]
+                .sort(() => Math.random() - 0.5)
+                .slice(0, 4);
+
+            return [
+                ...asciiTemplate,
+                "",
+                `TARGET_CITY: ${city.label}`,
+                `TIMEZONE_ID: ${city.timezone}`,
+                `NODE: ${city.node}`,
+                `COORDS: ${city.coords}`,
+                "",
+                ...randomLines
+            ].join("\n");
+        }
+
+        function typeAscii(text) {
+            clearTimeout(typingTimer);
+            asciiOutput.textContent = "";
+
+            let index = 0;
+
+            function typeNext() {
+                asciiOutput.textContent += text[index] || "";
+                index++;
+
+                if (index < text.length) {
+                    typingTimer = setTimeout(typeNext, 8);
+                }
+            }
+
+            typeNext();
+        }
+
+        function openFocus(city) {
+            focusedCity = city;
+            focusCity.textContent = `[ ${city.label} :: ${city.code} ]`;
+            focusOverlay.classList.add("active");
+
+            const parts = getZonedParts(city);
+
+            focusTime.textContent = parts.time;
+            focusMs.textContent = parts.ms;
+
+            typeAscii(buildSignalText(city));
+        }
+
+        function closeFocusOverlay() {
+            focusOverlay.classList.remove("active");
+            focusedCity = null;
+            clearTimeout(typingTimer);
+        }
+
+        function randomHex(length) {
+            const chars = "0123456789ABCDEF";
+            let output = "";
+
+            for (let i = 0; i < length; i++) {
+                output += chars[Math.floor(Math.random() * chars.length)];
+            }
+
+            return output;
+        }
+
+        function randomIp() {
+            return Array.from({ length: 4 }, () => Math.floor(Math.random() * 255)).join(".");
+        }
+
+        function createTrafficLine() {
+            const city = cities[Math.floor(Math.random() * cities.length)];
+            const protocols = ["TCP", "UDP", "ICMP", "TLS", "DNS", "NTP", "SSH"];
+            const actions = ["SCAN", "SYNC", "ROUTE", "DROP", "TRACE", "DEFEND", "VERIFY"];
+            const protocol = protocols[Math.floor(Math.random() * protocols.length)];
+            const action = actions[Math.floor(Math.random() * actions.length)];
+            const packet = randomHex(12);
+
+            return `> ${new Date().toLocaleTimeString("ko-KR", { hour12: false })} :: ${action}_${protocol} :: ${city.code} :: SRC=${randomIp()} :: PACKET=0x${packet}`;
+        }
+
+        function startTrafficStream() {
+            clearInterval(streamTimer);
+
+            streamTimer = setInterval(() => {
+                streamBuffer.unshift(createTrafficLine());
+
+                if (streamBuffer.length > 28) {
+                    streamBuffer = streamBuffer.slice(0, 28);
+                }
+
+                streamLines.textContent = streamBuffer.join("\n");
+            }, 120);
+        }
+
+        syncAllButton.addEventListener("click", () => {
+            const city = cities[Math.floor(Math.random() * cities.length)];
+            openFocus(city);
+        });
+
+        closeFocus.addEventListener("click", closeFocusOverlay);
+
+        focusOverlay.addEventListener("click", (event) => {
+            if (event.target === focusOverlay) {
+                closeFocusOverlay();
+            }
+        });
+
+        document.addEventListener("keydown", (event) => {
+            if (event.key === "Escape") {
+                closeFocusOverlay();
+            }
+        });
+
+        createCityCards();
+        updateClocks();
+        startTrafficStream();
+    </script>
+</body>
+</html>

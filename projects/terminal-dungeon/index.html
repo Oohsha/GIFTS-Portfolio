@@ -1,0 +1,576 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>TERMINAL_DUNGEON_V5.0_FINAL</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js"></script>
+
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Courier+Prime:wght@400;700&display=swap');
+
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+
+        body {
+            background-color: #030508;
+            color: #38bdf8;
+            font-family: 'Courier Prime', monospace;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            height: 100vh;
+            padding: 2rem;
+            overflow: hidden;
+            position: relative;
+        }
+
+        .side-download-panel {
+            position: absolute;
+            top: 5vh;
+            width: 280px;
+            height: 90vh;
+            background: rgba(10, 15, 30, 0.7);
+            border: 2px solid rgba(56, 189, 248, 0.2);
+            box-shadow: 0 0 20px rgba(6, 182, 212, 0.15);
+            border-radius: 16px;
+            padding: 1.5rem;
+            display: flex;
+            flex-direction: column;
+            opacity: 0.05;
+            transform: scale(0.85);
+            pointer-events: none;
+            transition: all 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            backdrop-filter: blur(4px);
+        }
+
+        .side-left { left: 30px; gap: 0.9rem; }
+        .side-right { right: 30px; gap: 1.2rem; }
+
+        .side-title {
+            font-size: 0.9rem; color: #06b6d4; font-weight: bold; letter-spacing: 2px; text-align: center;
+            text-shadow: 0 0 10px rgba(6, 182, 212, 0.6); border-bottom: 1px dashed rgba(6, 182, 212, 0.3);
+            padding-bottom: 0.5rem; margin-bottom: 0.5rem;
+        }
+
+        .load-row { display: flex; flex-direction: column; gap: 0.4rem; }
+        .load-label { display: flex; justify-content: space-between; font-size: 0.75rem; color: #94a3b8; font-family: monospace; }
+        .load-track { width: 100%; height: 8px; background: #0f172a; border-radius: 4px; overflow: hidden; border: 1px solid #1e293b; position: relative; }
+        .load-fill { width: 0%; height: 100%; background: linear-gradient(90deg, #06b6d4, #38bdf8, #fff); box-shadow: 0 0 15px #38bdf8, 0 0 5px #fff; transform-origin: left; }
+
+        .vertical-gauge-container { flex: 1; display: flex; gap: 1.5rem; justify-content: center; align-items: center; padding: 1rem 0; }
+        .vertical-track-box { display: flex; flex-direction: column; align-items: center; gap: 0.5rem; height: 100%; flex: 1; }
+        .vertical-track { width: 35px; height: 100%; background: #0f172a; border: 2px solid #1e293b; border-radius: 8px; position: relative; overflow: hidden; box-shadow: inset 0 0 10px rgba(0,0,0,0.8); }
+        .vertical-fill { position: absolute; bottom: 0; left: 0; width: 100%; height: 0%; background: linear-gradient(0deg, #f59e0b, #ff0055, #fff); box-shadow: 0 0 25px #ff4500, 0 0 10px #fff; transform-origin: bottom; }
+        .v-text { font-size: 0.75rem; font-weight: bold; color: #f43f5e; }
+
+        .terminal {
+            width: 100%; max-width: 850px; height: 650px;
+            background-color: #0b0f19; border: 2px solid #38bdf8; border-radius: 12px;
+            box-shadow: 0 0 40px rgba(56, 189, 248, 0.25), inset 0 0 20px rgba(0,0,0,0.9);
+            display: flex; flex-direction: column; overflow: hidden; position: relative; z-index: 10;
+        }
+
+        .terminal-header {
+            background-color: #111827; padding: 0.85rem 1rem; display: flex; align-items: center; justify-content: space-between;
+            border-bottom: 2px solid #1e293b; user-select: none;
+        }
+        .buttons { display: flex; gap: 8px; }
+        .dot { width: 13px; height: 13px; border-radius: 50%; box-shadow: 0 0 8px currentColor;}
+        .dot.red { color: #ef4444; background-color: #ef4444; }
+        .dot.yellow { color: #f59e0b; background-color: #f59e0b; }
+        .dot.green { color: #10b981; background-color: #10b981; }
+        .title { color: #38bdf8; font-size: 0.85rem; letter-spacing: 2px; font-weight: bold; text-shadow: 0 0 5px rgba(56,189,248,0.5); }
+
+        .boss-status-bar { background-color: #090d16; padding: 1.2rem 1.5rem; border-bottom: 1px solid #1e293b; display: flex; flex-direction: column; gap: 0.6rem; }
+        .hp-label { display: flex; justify-content: space-between; font-size: 0.9rem; color: #f43f5e; font-weight: bold; text-shadow: 0 0 8px rgba(244,63,94,0.4); }
+        .hp-track { width: 100%; height: 14px; background-color: #0f172a; border-radius: 7px; overflow: hidden; border: 1px solid #374151; box-shadow: inset 0 0 6px #000; }
+        .hp-fill { width: 100%; height: 100%; background: linear-gradient(90deg, #ff0055, #f43f5e, #ec4899); transform-origin: left; box-shadow: 0 0 10px #f43f5e; }
+
+        .terminal-body {
+            flex: 1; padding: 1.5rem; overflow-y: auto;
+            display: flex; flex-direction: column; gap: 0.7rem; line-height: 1.6; font-size: 0.95rem;
+            background: linear-gradient(rgba(11, 15, 25, 0.9), rgba(7, 10, 18, 0.95));
+            -ms-overflow-style: none;
+            scrollbar-width: none;
+        }
+        .terminal-body::-webkit-scrollbar { display: none; }
+
+        .system-msg { color: #64748b; }
+        .player-msg { color: #f8fafc; }
+        .monster-msg { color: #f43f5e; font-weight: bold; text-shadow: 0 0 4px rgba(244,63,94,0.3); }
+        .success-msg { color: #10b981; text-shadow: 0 0 5px rgba(16,185,129,0.3); }
+        .warning-msg { color: #fbbf24; }
+        .hack-msg { color: #00ff66; font-family: monospace; font-size: 0.85rem; text-shadow: 0 0 3px #00ff66; }
+
+        .crit-msg {
+            color: #c084fc; font-weight: bold; font-size: 1.05rem;
+            text-shadow: 0 0 8px rgba(192, 132, 252, 0.6);
+        }
+
+        .terminal-input-area { background-color: #070a12; padding: 1.3rem 1.5rem; border-top: 2px solid #1e293b; display: flex; align-items: center; gap: 0.75rem; }
+        .prompt { color: #38bdf8; font-weight: bold; user-select: none; text-shadow: 0 0 8px rgba(56,189,248,0.5); }
+        #cmd-input { flex: 1; background: none; border: none; outline: none; color: #f8fafc; font-family: 'Courier Prime', monospace; font-size: 1rem; width: 100%; letter-spacing: 1px; }
+
+        .damage-flash { position: absolute; top:0; left:0; width:100%; height:100%; pointer-events: none; opacity: 0; z-index: 99; }
+
+        .virtual-emergency-screen {
+            position: absolute; top: 0; left: 0; width: 100vw; height: 100vh;
+            background: radial-gradient(circle, rgba(180, 0, 0, 0.98) 15%, rgba(5, 0, 0, 1) 100%);
+            display: flex; flex-direction: column; align-items: center; justify-content: center; opacity: 0; pointer-events: none; z-index: 999;
+        }
+        .virtual-warning-sign { width: 140px; height: 140px; border-left: 70px solid transparent; border-right: 70px solid transparent; border-bottom: 120px solid #ff1e1e; position: relative; margin-bottom: 2rem; filter: drop-shadow(0 0 20px #ff0000); }
+        .virtual-warning-sign::after { content: '!'; position: absolute; top: 35px; left: -10px; width: 20px; text-align: center; font-family: sans-serif; font-weight: 900; font-size: 4rem; color: #100; }
+        .virtual-error-title { color: #ffffff; font-size: 2.5rem; font-weight: 700; letter-spacing: 5px; margin-bottom: 1rem; text-shadow: 0 0 15px #ff0000; }
+        .virtual-reboot-prompt { color: #ffa3a3; font-size: 1.05rem; text-align: center; line-height: 1.8; margin-bottom: 3rem; }
+        .virtual-console-box { background-color: rgba(0, 0, 0, 0.9); border: 2px solid #ff3b3b; padding: 1.2rem 2.5rem; border-radius: 40px; display: flex; align-items: center; gap: 1.2rem; width: 90%; max-width: 450px; box-shadow: 0 0 30px rgba(255,59,59,0.4); }
+        #virtual-reboot-input { flex: 1; background: none; border: none; outline: none; color: #ffffff; font-family: 'Courier Prime', monospace; font-size: 1.2rem; width: 100%; text-transform: uppercase; }
+
+        .virtual-victory-screen {
+            position: absolute; top: 0; left: 0; width: 100vw; height: 100vh;
+            background: radial-gradient(circle, #022c22 0%, #020617 90%);
+            display: flex; flex-direction: column; align-items: center; justify-content: center; opacity: 0; pointer-events: none; z-index: 1000;
+            backdrop-filter: blur(10px);
+        }
+
+        .victory-window {
+            background: rgba(15, 23, 42, 0.85);
+            border: 1px solid rgba(16, 185, 129, 0.4);
+            box-shadow: 0 0 50px rgba(16, 185, 129, 0.15), inset 0 0 30px rgba(16, 185, 129, 0.05);
+            padding: 3.5rem 4rem; border-radius: 24px; text-align: center;
+            max-width: 620px; width: 90%; transform: translateY(-50px);
+        }
+        .victory-trophy-sign {
+            font-size: 3rem; margin-bottom: 1.5rem; display: inline-block;
+            filter: drop-shadow(0 0 20px rgba(234, 179, 8, 0.6));
+            animation: trophyFloat 2s ease-in-out infinite alternate;
+        }
+        @keyframes trophyFloat { 0% { transform: translateY(0px); } 100% { transform: translateY(-10px); } }
+
+        .victory-title {
+            color: #10b981; font-size: 2.2rem; font-weight: 800; letter-spacing: 4px; margin-bottom: 1.2rem;
+            text-shadow: 0 0 20px rgba(16, 185, 129, 0.5); font-family: system-ui, -apple-system, sans-serif;
+        }
+        .victory-meta { color: #94a3b8; font-size: 1rem; line-height: 1.8; margin-bottom: 2.5rem; font-family: system-ui, sans-serif; }
+
+        .victory-btn-box {
+            background: linear-gradient(135deg, #059669, #10b981);
+            padding: 1rem 2.5rem; border-radius: 12px; display: inline-flex; align-items: center; justify-content: center;
+            cursor: pointer; transition: all 0.3s; box-shadow: 0 4px 20px rgba(16, 185, 129, 0.3);
+        }
+        .victory-btn-box:hover { transform: translateY(-2px); box-shadow: 0 8px 30px rgba(16, 185, 129, 0.5); }
+        .victory-btn-text { color: #fff; font-weight: 700; font-size: 1.05rem; letter-spacing: 1px; }
+
+        .gacha-overlay-screen {
+            position: absolute; top: 0; left: 0; width: 100vw; height: 100vh; background: rgba(2, 3, 7, 0.98);
+            display: flex; flex-direction: column; align-items: center; justify-content: center; opacity: 0; pointer-events: none; z-index: 998;
+        }
+        .gacha-matrix-tube {
+            font-size: 1.6rem; color: #06b6d4; height: 45px; overflow: hidden; text-align: center; font-weight: bold; position: relative; width: 100%; max-width: 550px; margin-bottom: 2rem;
+            border-top: 1px solid rgba(6,182,212,0.3); border-bottom: 1px solid rgba(6,182,212,0.3);
+        }
+        .matrix-scroll-container { display: flex; flex-direction: column; position: absolute; width: 100%; text-align: center; }
+        .matrix-scroll-container div { height: 45px; line-height: 45px; letter-spacing: 2px; }
+
+        .gacha-result-card { font-size: 3.5rem; font-weight: 900; text-align: center; display: none; margin-bottom: 1.5rem; text-shadow: 0 0 25px currentColor; letter-spacing: 2px; }
+        .gacha-result-meta { color: #94a3b8; font-size: 1.15rem; text-align: center; display: none; line-height: 1.8; white-space: pre-line; font-weight: bold; }
+
+        .gacha-rare { color: #3b82f6; text-shadow: 0 0 20px #3b82f6; }
+        .gacha-epic { color: #d946ef; text-shadow: 0 0 25px #d946ef, 0 0 5px #fff; }
+
+        .gacha-legend { color: #ffaa00; font-size: 4.2rem; animation: legendNeonPulse 0.3s infinite alternate linear; }
+        @keyframes legendNeonPulse {
+            0% { text-shadow: 0 0 20px #f59e0b, 0 0 40px #ef4444, 0 0 70px #ff0055; transform: scale(0.98); }
+            100% { text-shadow: 0 0 35px #fff, 0 0 55px #f59e0b, 0 0 120px #ffaa00; transform: scale(1.02); }
+        }
+
+        .hyper-flash-bang { position: absolute; top: 0; left: 0; width: 100vw; height: 100vh; background-color: #ffffff; opacity: 0; pointer-events: none; z-index: 1005; }
+    </style>
+</head>
+<body>
+
+    <div class="hyper-flash-bang" id="flash-bang"></div>
+
+    <div class="side-download-panel side-left" id="panel-left">
+        <div class="side-title">CORE_NET_STACK</div>
+        <div class="load-row"><div class="load-label"><span>SYS_DUMP</span><span class="pct" id="pct-l1">0%</span></div><div class="load-track"><div class="load-fill" id="fill-l1"></div></div></div>
+        <div class="load-row"><div class="load-label"><span>OVERCLOCK_BIN</span><span class="pct" id="pct-l2">0%</span></div><div class="load-track"><div class="load-fill" id="fill-l2"></div></div></div>
+        <div class="load-row"><div class="load-label"><span>KERNEL_TRACE</span><span class="pct" id="pct-l3">0%</span></div><div class="load-track"><div class="load-fill" id="fill-l3"></div></div></div>
+        <div class="load-row"><div class="load-label"><span>HEAP_INJECTOR</span><span class="pct" id="pct-l4">0%</span></div><div class="load-track"><div class="load-fill" id="fill-l4"></div></div></div>
+        <div class="load-row"><div class="load-label"><span>STUNT_COMPILER</span><span class="pct" id="pct-l5">0%</span></div><div class="load-track"><div class="load-fill" id="fill-l5"></div></div></div>
+        <div class="load-row"><div class="load-label"><span>VIRT_VRAM_POOL</span><span class="pct" id="pct-l6">0%</span></div><div class="load-track"><div class="load-fill" id="fill-l6"></div></div></div>
+    </div>
+
+    <div class="side-download-panel side-right" id="panel-right">
+        <div class="side-title">GOD_MODE_PROTOCOL</div>
+        <div class="vertical-gauge-container">
+            <div class="vertical-track-box">
+                <div class="vertical-track"><div class="vertical-fill" id="fill-r1"></div></div>
+                <div class="v-text" id="pct-r1">0%</div>
+                <div style="font-size: 0.7rem; color:#94a3b8;">TAEHUN_CH</div>
+            </div>
+            <div class="vertical-track-box">
+                <div class="vertical-track"><div class="vertical-fill" id="fill-r2"></div></div>
+                <div class="v-text" id="pct-r2">0%</div>
+                <div style="font-size: 0.7rem; color:#94a3b8;">BUF_OVER</div>
+            </div>
+        </div>
+    </div>
+
+    <div class="virtual-emergency-screen" id="virtual-death-screen">
+        <div class="virtual-warning-sign"></div>
+        <div class="virtual-error-title">OVERDRIVE_CRITICAL_FALLBACK</div>
+        <div class="virtual-reboot-prompt">가상 머신의 코어 안정성 붕괴. 백업 메모리가 격리되었습니다.<br>중앙 복구 튜브에 <span style="color: #fff; text-decoration: underline;">reboot</span> 명령어를 컴파일하십시오.</div>
+        <div class="virtual-console-box">
+            <span style="color:#ff3b3b; font-weight:bold;">RECOVERY:~$</span>
+            <input type="text" id="virtual-reboot-input" placeholder="REBOOT 타이핑..." autocomplete="off">
+        </div>
+    </div>
+
+    <div class="virtual-victory-screen" id="virtual-victory-screen">
+        <div class="victory-window" id="victory-window">
+            <div class="victory-trophy-sign">🏆</div>
+            <div class="victory-title">SECURE_CORE_CLEANSED</div>
+            <div class="victory-meta">터미널 내부의 모든 치명적인 오버플로우와 버그 세그먼트 격리 완료.<br>가상 세션 디버깅을 성공적으로 통과하여 영구적인 루트 권한을 취득했습니다.</div>
+            <div class="victory-btn-box" onclick="location.reload();">
+                <span class="victory-btn-text">REBOOT SYSTEM</span>
+            </div>
+        </div>
+    </div>
+
+    <div class="gacha-overlay-screen" id="gacha-screen">
+        <div class="gacha-matrix-tube">
+            <div class="matrix-scroll-container" id="matrix-box">
+                <div>[SEARCHING_RARE_SECTOR...]</div>
+                <div>[INJECTING_EPIC_BUFFER...]</div>
+                <div>[OVERCLOCKING_LEGEND_KERNEL...]</div>
+                <div>[DECRYPTING_CODE_PACK...]</div>
+            </div>
+        </div>
+        <div class="gacha-result-card" id="gacha-card-title"></div>
+        <div class="gacha-result-meta" id="gacha-card-meta"></div>
+    </div>
+
+    <div class="terminal" id="terminal-window">
+        <div class="damage-flash" id="flash-screen"></div>
+        <div class="terminal-header">
+            <div class="buttons"><div class="dot red"></div><div class="dot yellow"></div><div class="dot green"></div></div>
+            <div class="title">VIRTUAL_DUNGEON_OS_V5.0_FINAL</div>
+            <div style="width: 48px;"></div>
+        </div>
+        <div class="boss-status-bar">
+            <div class="hp-label"><span>TARGET: BUG_LORD</span><span id="hp-text">150 / 150 HP</span></div>
+            <div class="hp-track"><div class="hp-fill" id="boss-hp-bar"></div></div>
+        </div>
+        <div class="terminal-body" id="log-window"></div>
+
+        <div class="terminal-input-area" id="bottom-input-area">
+            <span class="prompt">guest@tae_hun_folder:~$</span>
+            <input type="text" id="cmd-input" placeholder="커맨드를 입력하세요..." autocomplete="off">
+        </div>
+    </div>
+
+    <script>
+        let player, monster, isDead, isWon;
+
+        const gachaPool = [
+            { grade: "RARE", name: "안티 바이러스 실드", type: "DEF", val: 30, desc: "최대 체력이 +30 증설됩니다.", class: "blue-msg", styleClass: "gacha-rare" },
+            { grade: "EPIC", name: "메모리 오버클록 엔진", type: "ATK", val: 15, desc: "기본 공격력이 +15 강해집니다.", class: "epic-text", styleClass: "gacha-epic" },
+            { grade: "LEGEND", name: "태훈의 마스터 치트키 [NULL]", type: "GOD", val: 999, desc: "공격력 +100, 최대 체력 +200\n신의 권능 백업 로드가 완료되었습니다.", class: "legend-text", styleClass: "gacha-legend" }
+        ];
+
+        const logWindow = document.getElementById('log-window');
+        const cmdInput = document.getElementById('cmd-input');
+        const virtualRebootInput = document.getElementById('virtual-reboot-input');
+        const terminalWindow = document.getElementById('terminal-window');
+        const bossHpBar = document.getElementById('boss-hp-bar');
+        const hpText = document.getElementById('hp-text');
+        const flashScreen = document.getElementById('flash-screen');
+        const virtualDeathScreen = document.getElementById('virtual-death-screen');
+        const virtualVictoryScreen = document.getElementById('virtual-victory-screen');
+        const victoryWindow = document.getElementById('victory-window');
+        const gachaScreen = document.getElementById('gacha-screen');
+        const matrixBox = document.getElementById('matrix-box');
+        const gachaCardTitle = document.getElementById('gacha-card-title');
+        const gachaCardMeta = document.getElementById('gacha-card-meta');
+        const panelLeft = document.getElementById('panel-left');
+        const panelRight = document.getElementById('panel-right');
+        const flashBang = document.getElementById('flash-bang');
+
+        function initGame() {
+            player = { hp: 100, maxHp: 100, mp: 40, maxMp: 40, atk: 15 };
+            monster = { name: "BUG_LORD", hp: 150, maxHp: 150, atk: 15 };
+            isDead = false; isWon = false;
+
+            logWindow.innerHTML = '';
+            cmdInput.value = ''; virtualRebootInput.value = '';
+            cmdInput.disabled = false;
+
+            hpText.innerText = `${monster.hp} / ${monster.maxHp} HP`;
+            gsap.set(bossHpBar, { scaleX: 1 });
+
+            gsap.set([panelLeft, panelRight], { opacity: 0.05, scale: 0.85, x: 0, y: 0 });
+            document.querySelectorAll('.load-fill').forEach(f => f.style.width = '0%');
+            document.querySelectorAll('.vertical-fill').forEach(f => f.style.height = '0%');
+            document.querySelectorAll('.pct').forEach(p => p.innerText = '0%');
+            document.getElementById('pct-r1').innerText = '0%'; document.getElementById('pct-r2').innerText = '0%';
+            gsap.set(flashBang, { opacity: 0 });
+
+            gsap.set(virtualVictoryScreen, { opacity: 0, pointerEvents: "none" });
+            gsap.set(victoryWindow, { y: -50, opacity: 0 });
+            gsap.set(virtualDeathScreen, { opacity: 0, pointerEvents: "none" });
+            gsap.set(gachaScreen, { opacity: 0, pointerEvents: "none" });
+            gsap.set(terminalWindow, { y: 0, scale: 1, filter: "brightness(1)", x: 0, rotation: 0, border: "2px solid #38bdf8", boxShadow: "0 0 40px rgba(56, 189, 248, 0.25)" });
+
+            gachaCardTitle.style.display = "none"; gachaCardMeta.style.display = "none";
+
+            printLog("[SYSTEM] 가상 세션 백업 클라우드 동기화 완료.", "system-msg");
+            printLog("==================================================", "warning-msg");
+            printLog(" 💻 [TERMINAL OPERATIONAL COMMANDS GUIDE] 💻 ", "warning-msg");
+            printLog("   ▸ attack : 일반 코드 타격 (기본 대미지 가함)", "player-msg");
+            printLog("   ▸ slash  : 오버클록 컴파일 타격 (MP 15 소모 / 보라색 네온 치명타)", "player-msg");
+            printLog("   ▸ heal   : 무결성 복구 (MP 10 소모 / 체력 +35 복구)", "player-msg");
+            printLog("   ▸ status : 현재 사용자의 스펙 상세 분석 데이터 로드", "player-msg");
+            printLog("   ▸ gacha  : ★치트 가차 가동 (무한 확률 강화 컴파일러 모드)★", "warning-msg");
+            printLog("==================================================", "warning-msg");
+
+            cmdInput.focus();
+        }
+
+        function printLog(text, className = 'player-msg') {
+            const div = document.createElement('div');
+            div.className = className;
+            div.innerText = text;
+            logWindow.appendChild(div);
+            logWindow.scrollTop = logWindow.scrollHeight;
+        }
+
+        function runHyperTypingStream(durationMs, callback) {
+            const hexPool = [
+                "0x7FFFAD8F KERNEL_OVERFLOW_EXPLOIT: BYPASSING_SECURITY_GATE...",
+                "SYSTEM_HEAP_INJECTION: DETACHING_THREAD_ID_0x00A41B...",
+                "WARNING: ROOT_PRIVILEGES_GRANTED_BY_TAEHUN_MASTER_KEY",
+                "BUFFER_MUTATION_COMPLETE: SPECS_INCREASED_BY_999%",
+                "0xFFA301E0 CRITICAL_BYPASS: CORE_NET_STACK_HIJACKED",
+                "STATUS: GOD_MODE_PROTOCOL_MOUNTED_SUCCESSFULLY",
+                "[DUMP] 41 41 41 41 41 41 41 41 90 90 90 90 E8 2F 00 00",
+                "OS_INTEGRITY_SHUTDOWN: COMPILING_ILLEGAL_HEX_STUNT..."
+            ];
+
+            let startTime = Date.now();
+            let interval = setInterval(() => {
+                if (Date.now() - startTime >= durationMs) {
+                    clearInterval(interval);
+                    if(callback) callback();
+                } else {
+                    let randText = hexPool[Math.floor(Math.random() * hexPool.length)];
+                    printLog(`⚡ [HACK] ${randText}`, "hack-msg");
+                }
+            }, 30);
+        }
+
+        function updateBossHP() {
+            const ratio = Math.max(0, monster.hp) / monster.maxHp;
+            hpText.innerText = `${Math.max(0, monster.hp)} / ${monster.maxHp} HP`;
+            gsap.to(bossHpBar, { scaleX: ratio, duration: 0.4 });
+        }
+
+        cmdInput.addEventListener('keydown', function(e) {
+            if (e.key === 'Enter') {
+                e.preventDefault();
+                if (cmdInput.disabled || isDead || isWon) return;
+                const command = cmdInput.value.trim().toLowerCase();
+                cmdInput.value = '';
+                if (command === '') return;
+                printLog(`> ${command}`, 'player-msg');
+                handleCommand(command);
+            }
+        });
+
+        virtualRebootInput.addEventListener('keydown', function(e) {
+            if (e.key === 'Enter') {
+                if (virtualRebootInput.value.trim().toLowerCase() === 'reboot') initGame();
+            }
+        });
+
+        function handleCommand(cmd) {
+            let playerTurnActed = false;
+
+            if (cmd === 'gacha') { runGachaSequence(); return; }
+
+            if (cmd === 'attack') {
+                const damage = player.atk + Math.floor(Math.random() * 5);
+                monster.hp -= damage;
+                printLog(`⚔️ 코드 타격 작렬! [${monster.name}]에게 ${damage}의 대미지를 입혔습니다.`, 'success-msg');
+                updateBossHP(); playerTurnActed = true;
+
+                gsap.fromTo(terminalWindow, { x: -12 }, { x: 0, duration: 0.05, repeat: 5, yoyo: true });
+                gsap.fromTo(flashScreen, { backgroundColor: "rgba(249, 115, 22, 0.2)", opacity: 1 }, { opacity: 0, duration: 0.2 });
+
+            } else if (cmd === 'slash') {
+                if (player.mp >= 15) {
+                    player.mp -= 15;
+                    const damage = player.atk * 2 + Math.floor(Math.random() * 10);
+                    monster.hp -= damage;
+                    printLog(`🔮 OVERCLOCK COMPILING! [${monster.name}]에게 ${damage}의 치명타를 가했습니다!`, 'crit-msg');
+                    updateBossHP(); playerTurnActed = true;
+
+                    gsap.timeline()
+                        .fromTo(terminalWindow, { scale: 1.03 }, { scale: 1, duration: 0.3, ease: "power4.out" })
+                        .fromTo(terminalWindow, { x: "random(-25, 25)", y: "random(-25, 25)" }, { x: 0, y: 0, duration: 0.03, repeat: 8, yoyo: true }, 0);
+                    gsap.fromTo(flashScreen, { backgroundColor: "rgba(168, 85, 247, 0.4)", opacity: 1 }, { opacity: 0, duration: 0.4 });
+
+                } else { printLog(`❌ 마나 부족!`, 'warning-msg'); }
+            } else if (cmd === 'heal') {
+                if (player.mp >= 10) {
+                    player.mp -= 10;
+                    player.hp = Math.min(player.maxHp, player.hp + 35);
+                    printLog(`💖 버퍼 무결성 원격 복구 완료. (+35 HP)`, 'success-msg');
+                    playerTurnActed = true;
+
+                    gsap.fromTo(terminalWindow, { y: 15 }, { y: 0, duration: 0.5, ease: "bounce.out" });
+                    gsap.fromTo(flashScreen, { backgroundColor: "rgba(16, 185, 129, 0.35)", opacity: 1 }, { opacity: 0, duration: 0.5 });
+
+                } else { printLog(`❌ 마나 부족!`, 'warning-msg'); }
+            } else if (cmd === 'status') {
+                printLog(`[STATUS] ATK: ${player.atk} | HP: ${player.hp}/${player.maxHp} | MP: ${player.mp}/${player.maxMp}`, 'success-msg');
+            } else {
+                printLog(`⚠️ 잘못된 지시어입니다 '${cmd}'.`, 'warning-msg');
+            }
+
+            if (playerTurnActed) {
+                if (monster.hp <= 0) {
+                    isWon = true; cmdInput.disabled = true;
+                    gsap.to(terminalWindow, { y: 30, scale: 0.95, filter: "brightness(0.2)", duration: 0.5 });
+                    gsap.to(virtualVictoryScreen, { opacity: 1, pointerEvents: "auto", duration: 0.4 });
+                    gsap.to(victoryWindow, { y: 0, opacity: 1, duration: 0.6, delay: 0.2, ease: "power4.out" });
+                    return;
+                }
+
+                cmdInput.disabled = true;
+                setTimeout(() => {
+                    const monsterDamage = monster.atk + Math.floor(Math.random() * 6);
+                    player.hp -= monsterDamage;
+                    printLog(`💥 [${monster.name}]의 누수 타격! 안전성 -${monsterDamage} HP!`, 'monster-msg');
+
+                    gsap.fromTo(terminalWindow, { y: -10 }, { y: 0, duration: 0.08, repeat: 3, yoyo: true });
+                    gsap.fromTo(flashScreen, { backgroundColor: "rgba(244, 63, 94, 0.4)", opacity: 1 }, { opacity: 0, duration: 0.4 });
+
+                    if (player.hp <= 0) {
+                        isDead = true; cmdInput.disabled = true;
+                        gsap.to(terminalWindow, { y: 40, scale: 0.96, filter: "brightness(0.25)", duration: 0.5 });
+                        gsap.to(virtualDeathScreen, { opacity: 1, pointerEvents: "auto", duration: 0.4 });
+                        setTimeout(() => virtualRebootInput.focus(), 100);
+                    }
+                    if (!isDead && !isWon) { cmdInput.disabled = false; cmdInput.focus(); }
+                }, 600);
+            }
+        }
+
+        function runGachaSequence() {
+            cmdInput.disabled = true;
+            gachaCardTitle.style.display = "none"; gachaCardMeta.style.display = "none";
+            gsap.set(matrixBox, { y: 0 });
+
+            gsap.to(terminalWindow, { y: 20, scale: 0.97, filter: "brightness(0.15)", duration: 0.4 });
+            gsap.to(gachaScreen, { opacity: 1, pointerEvents: "auto", duration: 0.4 });
+
+            let rollTl = gsap.timeline({ repeat: 4 });
+            rollTl.to(matrixBox, { y: -135, duration: 0.2, ease: "none" });
+
+            setTimeout(() => {
+                rollTl.kill();
+                gsap.to(matrixBox, { opacity: 0, duration: 0.2 });
+
+                const rand = Math.random();
+                let prize = rand < 0.2 ? gachaPool[0] : (rand < 0.4 ? gachaPool[1] : gachaPool[2]);
+
+                gachaCardTitle.innerText = `[${prize.grade}] ${prize.name}`;
+                gachaCardTitle.className = `gacha-result-card ${prize.styleClass}`;
+                gachaCardTitle.style.display = "block";
+
+                if (prize.grade === "LEGEND") {
+                    gachaCardMeta.innerText = "⚠️ HARDWARE OVERFLOW DETECTED!!\n권한 우회 커널 해킹 바이패스 하이퍼 로드 시작.";
+                } else {
+                    gachaCardMeta.innerText = prize.desc + "\n\n(아무 키나 누르면 터미널 콘솔로 돌아갑니다)";
+                }
+                gachaCardMeta.style.display = "block";
+
+                gsap.fromTo(gachaCardTitle, { opacity: 0, scale: 0.1 }, { opacity: 1, scale: 1, duration: 0.5, ease: "elastic.out(1, 0.3)" });
+                gsap.fromTo(gachaCardMeta, { opacity: 0 }, { opacity: 1, duration: 0.4, delay: 0.2 });
+
+                if (prize.type === "DEF") { player.maxHp += prize.val; player.hp += prize.val; }
+                else if (prize.type === "ATK") { player.atk += prize.val; }
+                else if (prize.type === "GOD") { player.atk += 100; player.maxHp += 200; player.hp += 200; }
+
+                if (prize.grade === "LEGEND") {
+                    setTimeout(() => {
+                        let fbTl = gsap.timeline();
+                        fbTl.to(flashBang, { opacity: 1, duration: 0.05 })
+                            .to(flashBang, { opacity: 0, duration: 0.1 })
+                            .to(flashBang, { opacity: 0.9, duration: 0.04 })
+                            .to(flashBang, { opacity: 0, duration: 0.08 })
+                            .to(flashBang, { opacity: 1, duration: 0.06 })
+                            .to(flashBang, { opacity: 0, duration: 0.3 });
+
+                        gsap.to(terminalWindow, {
+                            x: "random(-50, 50)", y: "random(-50, 50)", rotation: "random(-10, 10)",
+                            filter: "invert(1) contrast(5) hue-rotate(270deg)",
+                            border: "4px solid #ffaa00", boxShadow: "0 0 100px #ff0055, 0 0 30px #fff",
+                            duration: 0.03, repeat: 45, yoyo: true, ease: "none"
+                        });
+
+                        setTimeout(() => {
+                            gsap.to(gachaScreen, { opacity: 0, duration: 0.3 });
+                            gsap.to(terminalWindow, {
+                                y: 0, scale: 1, filter: "brightness(1) contrast(1) invert(0)",
+                                x: 0, rotation: 0, duration: 0.6, ease: "power4.out"
+                            });
+
+                            printLog("⚡ [CRITICAL SUCCESS] 신의 권능 '태훈의 마스터 치트키' 강제 인젝션 완료!!", 'crit-msg');
+
+                            runHyperTypingStream(2000, () => {
+                                printLog("[SYSTEM] 커널 우회 바이패스 스크립트 실행이 안전하게 종료되었습니다.", "system-msg");
+                                printLog("🔊 이제 늘어난 공격력으로 BUG_LORD를 박살내세요!", "warning-msg");
+                                cmdInput.disabled = false; cmdInput.focus();
+                            });
+
+                            gsap.to([panelLeft, panelRight], { opacity: 1, scale: 1, duration: 0.5, ease: "back.out(1.5)" });
+
+                            let counter = { val: 0 };
+                            gsap.to(counter, {
+                                val: 100, duration: 2.2, ease: "expo.out",
+                                onUpdate: () => {
+                                    const rawVal = Math.floor(counter.val) + "%";
+                                    for(let i=1; i<=6; i++) {
+                                        document.getElementById(`pct-l${i}`).innerText = rawVal;
+                                        document.getElementById(`fill-l${i}`).style.width = rawVal;
+                                    }
+                                    document.getElementById('pct-r1').innerText = rawVal;
+                                    document.getElementById('pct-r2').innerText = rawVal;
+                                    document.getElementById('fill-r1').style.height = rawVal;
+                                    document.getElementById('fill-r2').style.height = rawVal;
+                                }
+                            });
+
+                            setTimeout(() => { gsap.set(matrixBox, { opacity: 1 }); }, 2400);
+                        }, 1400);
+                    }, 800);
+                } else {
+                    const closeGacha = () => {
+                        window.removeEventListener('keydown', closeGacha);
+                        gsap.to(gachaScreen, { opacity: 0, duration: 0.3 });
+                        gsap.to(terminalWindow, { y: 0, scale: 1, filter: "brightness(1)", duration: 0.4 });
+                        printLog(`🎰 [GACHA] [${prize.grade}] ${prize.name} 획득 완료.`, 'success-msg');
+
+                        gsap.set(matrixBox, { opacity: 1 });
+                        cmdInput.disabled = false; cmdInput.focus();
+                    };
+                    setTimeout(() => window.addEventListener('keydown', closeGacha), 400);
+                }
+            }, 1300);
+        }
+
+        window.addEventListener('DOMContentLoaded', initGame);
+    </script>
+</body>
+</html>
